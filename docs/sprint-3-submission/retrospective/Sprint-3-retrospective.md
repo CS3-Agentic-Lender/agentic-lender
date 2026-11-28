@@ -5,7 +5,7 @@
 **Retrospective call:** Saturday 28 November 2026, 21:00, all four of us  
 **Jira:** AL-174
 
-This document has three parts: what we agreed as a team on the call, the sprint review (finished and unfinished stories, burndown), and each person's own retrospective, unchanged, in the order Nic, Dumi, Ibrahima, Nikoloz.
+This document has three parts: what we agreed as a team on the call, the sprint review (finished and unfinished stories, burnup chart), and each person's own retrospective, unchanged, in the order Nic, Dumi, Ibrahima, Nikoloz.
 
 ## 1. Team summary
 
@@ -72,9 +72,17 @@ Taken from each person's part. Every story listed here is Done in Jira.
 | AL-27: three-month rate limit | Nic | The code and the criterion still disagree |
 | al-ai CI emulator tests | Nic, with Dumi | Not started |
 
-### Burndown
+### Burnup chart
 
-> **INSERT** the Sprint 3 burndown chart from the Jira sprint report (board 103) here, with the committed and completed story points.
+Our Jira space is team-managed, so it offers a burnup report rather than a burndown. It shows the same thing from the other side: completed work rising towards the scope line.
+
+![Sprint 3 burnup report from Jira, story points, 16 to 28 November 2026](burnup.png)
+
+What the chart shows, read from the Jira report:
+
+- **Scope:** the sprint started with 31 story points on 16 November. It rose to about 47 around 26 November, when stories added during the sprint were pointed.
+- **Completed:** about 7 points were done by 18 November. The line then stayed flat until about 24 November, and most of the work was completed between 24 and 28 November. Completed work met the scope line on the last day.
+- **What it tells us:** the flat stretch and the late climb confirm the first theme above, that work bunched at the end of the sprint. It is part of why we agreed to run the live system straight after each deploy and to rehearse the demo well before 4 January, rather than leaving both checks to the end.
 
 <div style="page-break-before: always"></div>
 
