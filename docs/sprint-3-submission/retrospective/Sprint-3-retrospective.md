@@ -331,11 +331,7 @@ These are outstanding testing and evidence requirements rather than unfinished d
 
 ## Burndown Chart
 
-The Sprint 3 burndown chart is to be included in the shared group retrospective using the final Jira sprint report.
-
 From my own work, a noticeable amount of development was completed towards the end of the sprint, with PRs #289, #290 and #292 all being merged on 28 November. This shows why we should aim to complete reviews and acceptance testing earlier, rather than having several features finalised close to the submission deadline.
-
-The actual sprint burndown figures and velocity need to be taken directly from Jira.
 
 ## Overall Reflection
 

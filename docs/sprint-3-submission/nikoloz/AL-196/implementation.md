@@ -21,7 +21,7 @@ The queue has loan types and a HELOC filter. Collateral shows value, balance, re
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #206: npm test 721 passed in recorded branch run; fresh focused panel/loan-file run 96 passed. npm run build passed with Vite bundle-size warning; betterleaks clean. Main mint/audit re-run passed 17 Nov; no new suite count supplied.
+Recorded commands were run in al-web, not during document preparation. PR #206: npm test 721 passed in recorded branch run; fresh focused panel/loan-file run 96 passed. npm run build passed with Vite bundle-size warning; betterleaks clean. Main mint/audit re-run passed 17 Nov; no new suite count was recorded.
 
 See test-case.md for individual browser, sample-preview, automated and Not run results.
 
@@ -31,4 +31,4 @@ Browser HELOC sign-off Not run: seed already approved. The main mint/audit/type-
 
 ## Evidence
 
-sprint3-facts.md (26 Nov 2026), linked PR bodies and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.

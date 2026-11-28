@@ -10,7 +10,7 @@ Three demos: a 2D dial, a full dark 3D page and a light page with a dark stage. 
 
 ## Why this was chosen
 
-It retains the light portal around the selected stage and places controls with the portfolio. The facts record approval but no further personal preference rationale. The owner also dropped separate DTI and surplus charts.
+It retains the light portal around the selected stage and places controls with the portfolio. The owner also dropped separate DTI and surplus charts.
 
 ## Implementation limits
 
@@ -18,4 +18,4 @@ The stage reuses lazy loading, off-screen pausing and WebGL release. Without Web
 
 ## Evidence
 
-[PR #286](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/286), merged 26 Nov; review 712a559 and sprint3-facts.md.
+[PR #286](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/286), merged 26 Nov; review 712a559.

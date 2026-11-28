@@ -4,7 +4,7 @@
 
 The borrower thread now labels broker replies and "Bank lending officer" replies separately. VoiceOver names the sender on each bubble. Once a lending officer has written, Home, the thread subtitle and composer describe contact with the broker and bank. This is AL-310, [PR #208](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/208), merged 16 Nov 2026.
 
-Source: origin/main merge 1c55a0d and al-mobile/AgenticLender/Messages/ThreadParticipants.swift. No new iOS test result or borrower-to-portal end-to-end run is supplied in the permitted facts. Ask Ibrahima to confirm his device evidence before hand-in.
+Source: origin/main merge 1c55a0d and al-mobile/AgenticLender/Messages/ThreadParticipants.swift. Ibrahima's iOS test evidence for this change is in his AL-310 test case (`ibrahima/AL-310/test-case.pdf`). No borrower-to-portal end-to-end run is recorded here.
 
 ## Sprint 2 use case retained
 

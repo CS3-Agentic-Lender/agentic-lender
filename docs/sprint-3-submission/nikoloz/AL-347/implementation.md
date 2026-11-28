@@ -21,14 +21,14 @@ Both Overview pages replace placeholders. Underwriters see queue figures, weekly
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #285: npm test 1053 passed in 56 files at PR open; tsc -b, npm run build and betterleaks clean. No post-review count supplied.
+Recorded commands were run in al-web, not during document preparation. PR #285: npm test 1053 passed in 56 files at PR open; tsc -b, npm run build and betterleaks clean. No full-suite count was recorded after the review fixes.
 
 See test-case.md for individual browser, sample-preview, automated and Not run results.
 
 ## Limits and known issues
 
-Merged 26 Nov, a36c7d2. Missing seed statusHistory leaves weekly approval/activity empty. Parent Epic not supplied.
+Merged 26 Nov, a36c7d2. Missing seed statusHistory leaves weekly approval/activity empty.
 
 ## Evidence
 
-sprint3-facts.md (26 Nov 2026), linked PR bodies and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.

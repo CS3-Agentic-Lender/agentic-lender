@@ -22,16 +22,16 @@ Empty valuation content becomes a line and empty concerns/conditions one sentenc
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #287: npm test 1042 passed in 53 files on rebased branch. One initial timeout passed alone. tsc -b, npm run build and betterleaks clean. No later full-suite count supplied for d65bb1d.
+Recorded commands were run in al-web, not during document preparation. PR #287: npm test 1042 passed in 53 files on rebased branch. One initial timeout passed alone. tsc -b, npm run build and betterleaks clean. No full-suite count was recorded for the final commit d65bb1d.
 
 See test-case.md for individual browser, sample-preview, automated and Not run results.
 
 ## Limits and known issues
 
-Merged 26 Nov, 9a9a18f. Figures come from review and run policy gate, not calculations stored in the run; the screen explains this. Parent Epic not supplied.
+Merged 26 Nov, 9a9a18f. Figures come from review and run policy gate, not calculations stored in the run; the screen explains this.
 
 The run does not store its calculations. Affordability reads the review dtiBreakdown, application DTI and run policy breaches; this limit is explained on screen.
 
 ## Evidence
 
-sprint3-facts.md (26 Nov 2026), linked PR bodies and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.

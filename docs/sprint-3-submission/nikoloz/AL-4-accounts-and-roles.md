@@ -75,7 +75,7 @@ AL-311 and AL-313 are the mobile changes in this update. See the earlier use cas
 
 ## Not built yet, and known limits
 
-Code and merge history confirm these changes. The permitted facts do not supply Ibrahima's device test results or test counts. His confirmation is still needed; this document does not mark the mobile flows Pass.
+Code and merge history confirm these changes. Ibrahima's device tests for the mobile flows are in his own test cases (`ibrahima/AL-311/test-case.pdf` and `ibrahima/AL-313/test-case.pdf`); this document does not repeat them.
 
 ## Notes
 

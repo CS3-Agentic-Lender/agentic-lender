@@ -22,16 +22,16 @@ The loan file has a 3D committee council and chain inside the Loan note card. Pi
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #280: npx tsc -b clean; npm test 780 passed in 34 files; npm run build passed; betterleaks clean. Facts record 792 tests after review and approvals by Ibrahima and Nic; later command output is not supplied.
+Recorded commands were run in al-web, not during document preparation. PR #280: npx tsc -b clean; npm test 780 passed in 34 files; npm run build passed; betterleaks clean. The PR records 792 tests after review and approvals by Ibrahima and Nic; no later full-suite count was recorded.
 
 See test-case.md for individual browser, sample-preview, automated and Not run results.
 
 ## Limits and known issues
 
-Merged 23 Nov at 23:55, 3efeea3. The 23 Nov team decision supersedes the old broker-access wording in the PR body. Current main also permits read-only admins. Parent Epic is not supplied.
+Merged 23 Nov at 23:55, 3efeea3. The 23 Nov team decision supersedes the old broker-access wording in the PR body. Current main also permits read-only admins.
 
 A real phone and non-Chromium browsers were not checked. Localhost hosted-data API calls encountered expected CORS refusal. The scene represents stored records, not a new transaction.
 
 ## Evidence
 
-sprint3-facts.md (26 Nov 2026), linked PR bodies and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.

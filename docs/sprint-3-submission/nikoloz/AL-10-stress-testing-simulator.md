@@ -5,8 +5,9 @@
 ## What changed in Sprint 3
 
 - Rate shock delivered in [PR #266](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/266), merged 24 Nov; redesigned in [PR #286](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/286), merged 26 Nov.
-- House-price fall is built in [PR #289](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/289), open, in review.
-- The live rate-shock URL correction, [PR #288](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/288), is open, in review.
+- House-price fall delivered in [PR #289](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/289), merged 28 Nov.
+- The live rate-shock URL correction, [PR #288](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/288), merged 27 Nov; the live page now calls the API gateway.
+- Before/after affordability bands on the rate shock page, [PR #292](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/292), merged 28 Nov.
 
 ## Overview
 
@@ -76,12 +77,12 @@ The underwriter has read the returned scenario figures. This is an indicative si
 | AL-40 | Rate-shock page; portal subtask AL-162, backend AL-68 |
 | AL-41 | House-price fall; portal subtask AL-163 open, backend AL-69 Done |
 
-AL-348 is the merged rate-shock redesign; its parent Epic is not supplied in the facts.
+AL-348 is the merged rate-shock redesign; its parent is this Epic.
 
 ## Not built yet, and known limits
 
-House-price portal and live URL correction are open, in review. House-price browser evidence is a sample preview. The original rate shock has a real local API check, with manually cached ECB data after a timeout. Neither proves the hosted scenario works.
+The house-price page and the live URL correction are merged. House-price browser evidence is a sample preview. The original rate shock has a real local API check, with manually cached ECB data after a timeout. Neither proves the hosted scenario works.
 
 ## Notes
 
-Evidence: sprint3-facts.md and the linked PR bodies. Story test cases distinguish real API runs, sample previews and Not run checks.
+Evidence: the linked PR descriptions and their recorded test runs. Story test cases distinguish real API runs, sample previews and Not run checks.
