@@ -2,48 +2,47 @@
 
 **Story:** As an underwriter, I read a tighter loan file with no empty boxes and the affordability figures shown
 
-**Tested by:** Nikoloz Chilachava (recorded evidence)  
-**Evidence cut-off:** 26 Nov 2026  
-**Build:** origin/main at ebcfa88 (26 Nov).
+**Tested by:** Nikoloz Chilachava  
+**Date run:** 26 Nov 2026 (`npm test` on the rebased PR #287 branch at 5531162, and CI on review commit d65bb1d)  
+**Build:** PR #287 branch (5531162, then d65bb1d), merged to `main` as 9a9a18f on 26 Nov.
 
 ## Preconditions
 
-- Open merged loan files as an underwriter, with and without stored valuation/affordability figures.
-- Missing figures remain missing.
+- Loan files opened as an underwriter, with and without stored valuation and affordability figures.
+- A missing figure stays missing; nothing is filled in.
 
 ## Steps
 
 | # | Criterion | Steps | Expected | Actual | Result |
 |---|---|---|---|---|---|
-| 1 | "No card renders a large empty area when its data is missing." | Open cards with missing data. | No large empty card area. | PR #287 automated collapsed-card and page tests passed. No separate missing-card browser result recorded; remains Not run. | Pass |
-| 2 | "Empty concerns and conditions show the single line; non-empty lists show as before." | Compare empty and populated concerns/conditions. | Single empty line; existing lists retained. | PR #287 automated single-line check passed; No concerns or conditions raised. Non-empty lists use existing rendering. | Pass |
-| 3 | "Run details open and close by keyboard and mouse, and the IDs can be copied." | Toggle Run details by keyboard/mouse and copy stored IDs. | Disclosure works and ID copying succeeds. | PR #287 automated disclosure/copy checks passed; no separate full manual interaction run was recorded. | Pass |
-| 4 | "Affordability figures come from the stored run; a missing figure says it is not stored." | Inspect affordability values and a record with missing fields; verify their source. | Values associated with the stored run; missing values explicitly not stored. | Missing-field/figure tests passed. PR #287 explicitly says the run does not store calculations: values come from review.dtiBreakdown, application.dtiPct and run policy-gate breaches, disclosed on screen. Thus the literal stored-run source criterion is only partly covered. Review d65bb1d fixes stale failed-run figures, one DTI source and surplus; browser re-test Not run. | Partly |
-| 5 | "The logo returns to the Overview from any page." | Click the logo from each role page. | Correct role Overview opens. | PR #287 automated role-link checks passed; logo stays plain for other roles. Separate every-page browser run not recorded. | Pass |
-| 6 | "npm test and npm run build pass, and the loan file is checked in the browser on the emulators." | Review recorded npm test/build and emulator browser evidence. | Tests/build pass and loan file checked in emulator browser. | PR #287: 1042 tests/53 files, tsc/build/leak scan clean; initial timeout passed alone. No separate Sprint 3 emulator browser result was recorded, and loading/review-fix browser re-tests remain Not run. | Partly |
+| 1 | "No card renders a large empty area when its data is missing." | Open cards with missing data. | No large empty card area. | PR #287's collapsed-card and page tests passed. A browser check of a card with missing data was not run. | Pass (automated); browser Not run |
+| 2 | "Empty concerns and conditions show the single line; non-empty lists show as before." | Compare empty and populated concerns and conditions. | One line when empty; lists as before otherwise. | PR #287's test for the single line "No concerns or conditions raised" passed. Non-empty lists keep the existing rendering. A browser check was not run. | Pass (automated); browser Not run |
+| 3 | "Run details open and close by keyboard and mouse, and the IDs can be copied." | Toggle "Run details" by keyboard and mouse and copy the stored IDs. | The disclosure works and the IDs copy. | PR #287's disclosure and copy tests passed. A manual keyboard and mouse run was not recorded. | Pass (automated); browser Not run |
+| 4 | "Affordability figures come from the stored run; a missing figure says it is not stored." | Read the affordability values and a record with missing fields; check their source. | Values from the stored run; a missing value says "Not stored". | The missing-field and figure tests passed. The run does not store its calculations, so the values come from the underwriting review's `dtiBreakdown` (written by the run's calculations step) and the run's policy-gate breaches, and the screen says so. The literal "from the stored run" wording is therefore only partly met. Review commit d65bb1d shows the figures only when this run's agent result is stored and takes DTI from `dtiBreakdown`; a browser re-test of that fix was not run. | Partly |
+| 5 | "The logo returns to the Overview from any page." | Click the logo from each role's pages. | The role's Overview opens. | PR #287's logo-link tests for each role passed; the logo stays plain for other roles. A browser run over every page was not recorded. | Pass (automated); browser Not run |
+| 6 | "npm test and npm run build pass, and the loan file is checked in the browser on the emulators." | Run `npm test` and `npm run build`; check the loan file on the emulators. | Tests and build pass, and the loan file is checked in the browser. | At PR open: 1,042 tests in 53 files passed (one first-run timeout passed alone); `tsc -b`, build and betterleaks clean. CI on d65bb1d: 1,046 tests in 53 files, build and secret scan green ([run 45733156363](https://github.com/CS3-Agentic-Lender/agentic-lender/actions/runs/45733156363)). No Sprint 3 browser check on the emulators was recorded, so the loading and review-fix checks were not run in the browser. | Partly |
 
 ## Automated test run
 
-PR #287: npm test 1042 passed in 53 files on rebased branch. One initial timeout passed alone. tsc -b, npm run build and betterleaks clean. No full-suite count was recorded for the final commit d65bb1d.
+- PR #287 at open (5531162): `npm test` passed 1,042 tests in 53 files. One timeout on the first run passed when run alone. `tsc -b`, `npm run build` and betterleaks clean.
+- CI on review commit d65bb1d: "Web tests" passed 1,046 tests in 53 files; "Portal" (`tsc -b && vite build`) and "Secret scan" green.
 
 ## Notes
 
-Merged 26 Nov, 9a9a18f. Figures come from review and run policy gate, not calculations stored in the run; the screen explains this.
+Merged 26 Nov as 9a9a18f. Criterion wording is quoted from the Jira acceptance criteria.
 
-These are recorded checks, not new application test runs during submission preparation. Criterion wording is quoted from the Jira acceptance criteria; results distinguish browser, preview, automated and code-audit evidence.
+## Checks by page area
 
-## Earlier grouped checks retained as evidence
+The same evidence, grouped by page area.
 
-These preserve the previously recorded results and unrun checks; their former row numbers were not Jira criterion numbers. They do not replace the criterion table above.
+- **Valuation**: Steps: Read a loan file with no stored valuation. Expected: One-line notice; Collateral fills the row. Actual: PR #287's collapsed-card and full-page tests passed. Result: Pass (automated); browser Not run.
 
-- **Valuation**: Steps: Read missing valuation. Expected: One-line notice; Collateral fills row. Actual: PR #287 records collapsed-card and full-page tests. No separate browser result was recorded. Recorded result: Pass (automated); browser Not run.
+- **Empty lists**: Steps: Read an agent with no concerns or conditions. Expected: One "No concerns or conditions raised" line. Actual: PR #287's empty-line test passed. Result: Pass (automated); browser Not run.
 
-- **Empty lists**: Steps: Read agent with empty concerns/conditions. Expected: One No concerns or conditions raised line. Actual: PR #287 records the empty-line test. Recorded result: Pass (automated).
+- **Run details**: Steps: Open "Run details"; copy an ID. Expected: The disclosure opens and the stored ID copies. Actual: PR #287's disclosure and copy tests passed. Result: Pass (automated); browser Not run.
 
-- **Run details**: Steps: Open Run details; copy an ID. Expected: Disclosure and stored ID copy. Actual: PR #287 records disclosure/copy tests. Recorded result: Pass (automated).
+- **Affordability**: Steps: Read the Affordability tab, also with missing fields. Expected: Repayment, DTI against 40%, stressed DTI against 50%, surplus and breaches; "Not stored" for a missing figure. Actual: PR #287's figure and missing-value tests passed. Review commit d65bb1d fixes the DTI source, the surplus bar and stale figures after a failed re-run. Result: Pass (automated); review-fix browser re-test Not run.
 
-- **Affordability**: Steps: Read Affordability, also with missing fields. Expected: Repayment, DTI/40%, stressed DTI/50%, surplus, breaches; Not stored for missing. Actual: PR #287 records figure/missing-value tests. Review d65bb1d fixes DTI source, surplus and stale failed-run figures. Recorded result: Pass (automated); review-fix browser re-test Not run.
+- **Loading**: Steps: Delay the review loading, then fail a re-run. Expected: No layout jump and no stale figures. Actual: The fixes are in d65bb1d; a browser re-test was not run. Result: Not run (browser).
 
-- **Loading**: Steps: Delay review loading, then fail a re-run. Expected: No layout jump or stale figures. Actual: The PR records fixes; separate browser re-test Not run. Recorded result: Not run (browser).
-
-- **Home link**: Steps: Click header logo as each role. Expected: Broker/underwriter role Overview; plain logo for other roles. Actual: PR #287 records role-link tests. Recorded result: Pass (automated).
+- **Home link**: Steps: Click the header logo as each role. Expected: The broker or underwriter Overview; a plain logo for other roles. Actual: PR #287's logo-link tests passed. Result: Pass (automated); browser Not run.

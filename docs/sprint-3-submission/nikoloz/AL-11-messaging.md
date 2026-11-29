@@ -4,18 +4,18 @@
 
 The borrower thread now labels broker replies and "Bank lending officer" replies separately. VoiceOver names the sender on each bubble. Once a lending officer has written, Home, the thread subtitle and composer describe contact with the broker and bank. This is AL-310, [PR #208](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/208), merged 16 Nov 2026.
 
-Source: origin/main merge 1c55a0d and al-mobile/AgenticLender/Messages/ThreadParticipants.swift. Ibrahima's iOS test evidence for this change is in his AL-310 test case (`ibrahima/AL-310/test-case.pdf`). No borrower-to-portal end-to-end run is recorded here.
+It merged as 1c55a0d; the sender labels live in `al-mobile/AgenticLender/Messages/ThreadParticipants.swift`. On 16 Nov Ibrahima checked it on the iPhone 17 simulator against the emulators, with messages sent as Uma (underwriter) and Bob (broker) through al-core: "Bank lending officer" shows once above a run of the underwriter's messages, and Bob's show "Bob Murphy" (`ibrahima/AL-310/test-case.pdf`). No end-to-end run from the borrower's app to the portal inbox and back is recorded.
 
 ## Sprint 2 use case retained
 
-The dated status tables and limits below are historical, not a fresh Sprint 3 test report.
+The Sprint 2 use case follows as it was written on 15 Nov. Its Stories table now also lists AL-310, and its limits drop the iOS role-label check that AL-310 closed.
 
 
 **Epic.** A borrower messages their broker or the bank's lending officer inside the app, and the broker and the underwriter answer from the portal, in one thread per application. This is a new Epic in Sprint 2, so this is its first use case.
 
 ## What changed in Sprint 2
 
-- **The backend is built (AL-70, AL-71, Dumi, Done).** Messages live under each application. Clients only read them; every message is sent through al-core, which sets the sender from the sign-in token. Each person has their own read position, so the borrower, the broker and each underwriter get their own unread count.
+- **The backend is built (AL-70, AL-71, Solomon (Dumi), Done).** Messages live under each application. Clients only read them; every message is sent through al-core, which sets the sender from the sign-in token. Each person has their own read position, so the borrower, the broker and each underwriter get their own unread count.
 - **The borrower's side is built (AL-42, Ibrahima, Done).** The iOS app shows a live thread with the broker, sends messages through al-core, marks replies read and offers "try again" on a failed send.
 - **The broker's inbox is built (AL-43, PR #193, merged 13 Nov).** One thread per client application, unread first, with a reply box.
 - **The underwriter's reply is built (AL-152, PR #194, merged 15 Nov).** "Message borrower" on the loan file opens the same thread; the message is labelled "Bank lending officer".
@@ -26,8 +26,8 @@ The dated status tables and limits below are historical, not a fresh Sprint 3 te
 |---|---|
 | Epic | AL-11 Messaging |
 | Feature (from the brief) | Mobile: Broker / Official Contact: in-app messaging to communicate directly with the assigned mortgage broker or bank lending officer. |
-| Owner | Nikoloz Chilachava (portal: broker inbox and underwriter reply). The borrower's thread in the iOS app is Ibrahima's (AL-42). The messages model, endpoints and read state are Dumi's (AL-70, AL-71). |
-| Sprint | Sprint 2 (27 Oct to 15 Nov 2026). |
+| Owner | Nikoloz Chilachava (portal: broker inbox and underwriter reply). The borrower's thread in the iOS app is Ibrahima's (AL-42). The messages model, endpoints and read state were built by Solomon (Dumi) (AL-70, AL-71). The sender labels in the app are Ibrahima's (AL-310, Sprint 3). |
+| Sprint | Sprint 2 (27 Oct to 15 Nov 2026), with AL-310 in Sprint 3. |
 | Wireframes | Portal: Figma V2 frames "Broker / Messages Inbox", "Broker / Message Drawer" and "Underwriter / Message Drawer" (file `F6lldwqy172ox5SeALdDEU`). Borrower app: Figma messages frames 15 to 15e. |
 
 ## Goal
@@ -106,22 +106,22 @@ As a borrower, I want to message my broker or lending officer inside the app, so
 
 ## Stories in this epic
 
-| Story | What | Owner | Sprint | Status on 15 Nov |
+| Story | What | Owner | Sprint | Status |
 |---|---|---|---|---|
-| AL-42 | As a borrower, I message my assigned broker or lending officer in the app | Ibrahima | Sprint 2 | Done: live thread (#132), send and mark read through al-core (#151) |
-| AL-43 | As a broker, I reply to borrower messages from the portal | Nikoloz | Sprint 2 | Code merged (#193, 13 Nov); story In Review until its acceptance criteria are confirmed |
-| AL-152 | As an underwriter, I reply to a borrower's messages as the bank lending officer | Nikoloz | Sprint 2 | Code merged (#194, 15 Nov); story In Review until its acceptance criteria are confirmed |
+| AL-42 | As a borrower, I message my assigned broker or lending officer in the app | Ibrahima | Sprint 2 | On 15 Nov: Done: live thread (#132), send and mark read through al-core (#151) |
+| AL-43 | As a broker, I reply to borrower messages from the portal | Nikoloz | Sprint 2 | On 15 Nov: code merged (#193, 13 Nov); story In Review until its acceptance criteria are confirmed |
+| AL-152 | As an underwriter, I reply to a borrower's messages as the bank lending officer | Nikoloz | Sprint 2 | On 15 Nov: code merged (#194, 15 Nov); story In Review until its acceptance criteria are confirmed |
+| AL-310 | iOS: show who sent each message when the lending officer replies | Ibrahima | Sprint 3 | Done: [PR #208](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/208), merged 16 Nov |
 
-Backend subtasks: AL-70 messages model and endpoints (Dumi, PR #150, merged 30 Oct) and AL-71 per-person read state (Dumi, PR #164, merged 5 Nov). Both Done.
+Backend subtasks: AL-70 messages model and endpoints (Solomon (Dumi), PR #150, merged 30 Oct) and AL-71 per-person read state (Solomon (Dumi), PR #164, merged 5 Nov). Both Done.
 
 ## Not built yet, and known limits
 
 - The Epic's "done when" check, a message from the seeded borrower showing in the broker's inbox and the reply showing in the app with no refresh on either side, has not been run end to end. The borrower's side was checked by Ibrahima (AL-42 test case); the portal side was checked against seeded messages and the underwriter's reply (AL-43 and AL-152 test cases).
-- On the local emulator, the broker inbox previews once stayed on "Loading..." until other listeners started; neither Dumi nor I could reproduce it on a clean start (13 Nov), so it is treated as resolved. It is noted in the AL-43 test case.
-- Whether the iOS app labels an underwriter's message with its role has not been checked in the app.
+- On the local emulator, the broker inbox previews once stayed on "Loading..." until other listeners started; neither Solomon (Dumi) nor I could reproduce it on a clean start (13 Nov), so it is treated as resolved. It is noted in the AL-43 test case.
 - No push notifications and no attachments.
 
 ## Notes
 
-- Test cases: `AL-43/test-case.pdf` and `AL-152/test-case.pdf` in this folder; `ibrahima/AL-42/test-case.pdf` for the borrower's side.
+- Test cases: `nikoloz/AL-43/test-case.pdf`, `nikoloz/AL-152/test-case.pdf` and `ibrahima/AL-42/test-case.pdf` (borrower's side) are in the Sprint 2 submission; `ibrahima/AL-310/test-case.pdf` is in this submission.
 - Field details: `al-core/SCHEMA.md` on `main`, sections for `applications/{id}/messages/{messageId}` and `applications/{id}/readState/{uid}`.

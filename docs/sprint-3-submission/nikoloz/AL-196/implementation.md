@@ -2,16 +2,16 @@
 
 ## What was built
 
-The queue has loan types and a HELOC filter. Collateral shows value, balance, requested limit, combined LTV, 80% cap and surveyor/exception conditions, without asking-price comparison. DTI, committee, sign-off, mint and export share the mortgage flow. The funded Loan note now shows Loan type: HELOC.
+The pipeline queue shows each application's loan type and has an All / Mortgage / HELOC filter. A HELOC loan file's collateral panel shows the indicative estimated value, the existing balance, the requested credit limit, the combined LTV against the 80% cap, and the stored surveyor and lender-exception conditions, with no asking-price comparison. The DTI breakdown, committee, sign-off, mint and audit pack are the same components as for a mortgage. The funded Loan note card shows "Loan type: HELOC". In Sprint 3 the whole loan file, HELOC panels included, was restyled in PR #280.
 
 ## Pull requests: web portal
 
-| PR | Title | Merged / state | By |
-|---|---|---|---|
-| [#206](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/206) | AL-213 Show the loan type on the funded loan note | 2026-11-15 (19ae889) | Nikoloz |
-| [#280](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/280) | AL-333 Restyle the loan file with the 3D committee and blockchain stages | 2026-11-23 (3efeea3) | Nikoloz |
-| [#141](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/141) | Queue and HELOC collateral | 2026-10-30 (origin/main history) | Nikoloz |
-| [#190](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/190) | Stored policy conditions | 2026-11-12 (origin/main history) | Nikoloz |
+| PR | Title | Merged | Sprint | By |
+|---|---|---|---|---|
+| [#141](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/141) | AL-213 Show the loan type in the queue and the HELOC collateral in the loan file | 2026-10-30 (113e7ed) | Sprint 2 | Nikoloz |
+| [#190](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/190) | AL-213 Show the stored HELOC policy conditions and drop the asking price row | 2026-11-12 (c4b50da) | Sprint 2 | Nikoloz |
+| [#206](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/206) | AL-213 Show the loan type on the funded loan note | 2026-11-15 (19ae889) | Sprint 2 | Nikoloz |
+| [#280](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/280) | AL-333 Restyle the loan file with the 3D committee and blockchain stages | 2026-11-23 (3efeea3) | Sprint 3 | Nikoloz |
 
 ## Main files changed
 
@@ -21,14 +21,14 @@ The queue has loan types and a HELOC filter. Collateral shows value, balance, re
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #206: npm test 721 passed in recorded branch run; fresh focused panel/loan-file run 96 passed. npm run build passed with Vite bundle-size warning; betterleaks clean. Main mint/audit re-run passed 17 Nov; no new suite count was recorded.
+PR #206: npm test passed 721 tests in the branch run and 96 in a fresh focused run of the panel and loan file; npm run build passed with the Vite bundle-size warning; betterleaks clean. On 17 Nov the HELOC was minted in the browser on main at 3718b76, which contains PR #206: the Loan note card showed "Loan type: HELOC" (AL-213 Jira comment, 17 Nov). No test-suite count was recorded for that browser check.
 
-See test-case.md for individual browser, sample-preview, automated and Not run results.
+See test-case.pdf for the browser, automated and Not run results by criterion.
 
 ## Limits and known issues
 
-Browser HELOC sign-off Not run: seed already approved. The main mint/audit/type-display re-test passed 17 Nov. Committee real-run checks remain outstanding.
+Signing off a HELOC has not been run in the browser, because the seed's only HELOC is already Underwriter Approved; it uses the same panel and endpoint as a mortgage. The committee content still needs checking on a real run (see the AL-30 test case).
 
 ## Evidence
 
-The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+The linked PR descriptions, the AL-213 and AL-196 Jira comments of 17 and 26 Nov, and end-of-sprint main at b0d97c2.

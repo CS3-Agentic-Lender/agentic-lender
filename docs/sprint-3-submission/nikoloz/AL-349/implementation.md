@@ -2,7 +2,7 @@
 
 ## What was built
 
-Empty valuation content becomes a line and empty concerns/conditions one sentence. Run details holds metadata/copy IDs. Affordability shows repayment, DTI, stressed DTI, surplus and breaches from stored fields; missing values say Not stored. Logo links to role Overview. Review d65bb1d fixes stale failed-run figures, one DTI source, loading layout and surplus bar.
+An empty valuation card becomes a one-line notice, and Collateral takes the full row. An agent with no concerns or conditions shows the single line "No concerns or conditions raised". The run IDs and times move into a "Run details" disclosure, with copyable IDs. The Affordability tab shows the monthly repayment, DTI against 40%, stressed DTI against 50%, the monthly surplus and the policy breaches; a missing figure reads "Not stored". The header logo links to the role's Overview. Review commit d65bb1d, answering Nic's review, stops a failed re-run from showing the previous run's figures, takes DTI from the same stored breakdown as the other figures, keeps the layout steady while the review loads, and adds the surplus bar.
 
 ## Pull requests: web portal
 
@@ -22,16 +22,15 @@ Empty valuation content becomes a line and empty concerns/conditions one sentenc
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #287: npm test 1042 passed in 53 files on rebased branch. One initial timeout passed alone. tsc -b, npm run build and betterleaks clean. No full-suite count was recorded for the final commit d65bb1d.
+- PR #287 at open (rebased branch at 5531162, 26 Nov): `npm test` passed 1,042 tests in 53 files. One timeout on the first run passed when run alone (the known load flake). `tsc -b`, `npm run build` and betterleaks were clean.
+- After review commit d65bb1d (26 Nov), the PR's CI passed: "Web tests" 1,046 tests in 53 files ([run 45733156363](https://github.com/CS3-Agentic-Lender/agentic-lender/actions/runs/45733156363)), the "Portal" build (`tsc -b && vite build`) and "Secret scan".
 
-See test-case.md for individual browser, sample-preview, automated and Not run results.
+See test-case.pdf for the result of each criterion, including the checks that were not run.
 
 ## Limits and known issues
 
-Merged 26 Nov, 9a9a18f. Figures come from review and run policy gate, not calculations stored in the run; the screen explains this.
-
-The run does not store its calculations. Affordability reads the review dtiBreakdown, application DTI and run policy breaches; this limit is explained on screen.
+Merged 26 Nov as 9a9a18f. The committee run record does not store its calculations. The Affordability tab therefore reads the underwriting review's `dtiBreakdown`, which the run's calculations step writes, and the breaches stored with the run's policy gate. The tab says so on screen.
 
 ## Evidence
 
-The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+PR #287's description, Nic's review and the CI runs on d65bb1d. File paths are as on `main` at b0d97c2, the end of the sprint.

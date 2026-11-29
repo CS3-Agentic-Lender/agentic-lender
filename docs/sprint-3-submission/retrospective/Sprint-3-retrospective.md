@@ -12,7 +12,7 @@ This document has three parts: what we agreed as a team on the call, the sprint 
 ### What the four of us found in common
 
 - **The live system found faults the tests could not.** Every one of us has an example. Nic: the ECB timeout, Gemini "busy", the missing DTI breakdown and the wrong chain-keys secret. Dumi: Amoy block data and the RPC log-search limit. Ibrahima: the Messages badge for a brand-new borrower and the Gemini timeout on the hosted build. Nikoloz: the rate shock page calling localhost on the live site. All of these only showed up once the app ran on AWS, Polygon Amoy or the simulator.
-- **Work bunched at the end of the sprint again.** 19 of Nic's 30 PRs merged between 23 and 26 November, 19 of Ibrahima's 20 between 16 and 18 November, and three of Nikoloz's PRs merged on the last day. That left little time to build on each other's work and to collect evidence.
+- **Work arrived in bursts instead of spread through the sprint.** 19 of Nic's 30 PRs merged between 23 and 26 November, 19 of Ibrahima's 20 between 16 and 18 November, and three of Nikoloz's feature PRs (plus a test fix) merged on the last day. That left little time to build on each other's work and to collect evidence.
 - **A change to someone else's subsystem went in without its owner's review.** The al-core admin rules merged inside #284 before Dumi saw them. Nic and Dumi both name it, and both already commit to the fix.
 - **Reviews kept catching real bugs** before they shipped: an old AI run overwriting a re-run (#278), the closed-application timeline (#280), stale affordability figures after a failed re-run, and listener readiness and loading states in the portal.
 - **Evidence and test cases were written late.** Nic wrote his Sprint 3 test cases on 23 November, and Nikoloz's live re-test of AL-30 and the HELOC browser sign-off are still open.
@@ -31,7 +31,7 @@ This document has three parts: what we agreed as a team on the call, the sprint 
 
 ### Actions we agreed on the call
 
-Each person proposed these actions in their own part, and on the call on 28 November the team agreed to keep all of them as written.
+Each person proposed these actions in their own part, and on the call on 28 November the team agreed to keep all of them. All 17 are listed here, some shortened, with the owner the team agreed.
 
 | Action | Owner | How we'll know |
 |---|---|---|
@@ -47,19 +47,24 @@ Each person proposed these actions in their own part, and on the call on 28 Nove
 | Get al-ai's CI to start the Firestore emulator so `test_auto_start` runs there. | Nic, with Dumi | The al-ai CI run includes those tests. |
 | Record full-suite and single-file test results separately, and investigate tests that time out under load. | Nikoloz | Test cases say which kind of run each result is. |
 | Run `./deploy/al down` at the end of the sprint and `up` again for demo week. | Nic | AL-223 criterion 6 is met. |
+| Run the hosted build early in the sprint, not only in the last week. | Ibrahima | The first hosted run is in the sprint's first week. |
+| Test every acceptance criterion before a story counts as finished. | Everyone (proposed by Nikoloz) | No Done story has a criterion still marked Not run. |
+| Collect screenshots, test results and other evidence during the sprint, not at the end. | Everyone (proposed by Nikoloz) | Each story's evidence is in its folder before its PR merges. |
+| Avoid deleting Jira tickets; if one is replaced, link the old ticket to the new one. | Everyone (proposed by Nikoloz) | No work is lost from the board between sprints. |
+| Check your own work more thoroughly before asking for a review. | Everyone (proposed by Nikoloz) | Fewer avoidable fix commits after the first review. |
 
 ## 2. Sprint review
 
 ### Finished stories
 
-Taken from each person's part. Every story listed here is Done in Jira.
+Taken from each person's part. Every ticket listed here is Done in Jira. The infrastructure fix PRs #259 to #265 had no ticket of their own.
 
-| Owner | Stories Done |
+| Owner | Work Done |
 |---|---|
-| Nic | AL-337 admin portal (#284), the AWS deployment, the seven infrastructure fixes (#259 to #265) |
-| Dumi | AL-183 contracts on Polygon Amoy with a note minted from AWS, AL-331 Amoy RPC fixes, AL-334 brokers cannot read AI calls, AL-330 request-id logging, AL-72 Stripe fee intent and webhook, AL-323 Stripe fee key fix, AL-322 Stripe settings in the Docker stack, AL-73 support requests endpoint, AL-74 reviews endpoint, AL-68 rate shock, AL-69 house price downturn, AL-181 hosted Firebase project, AL-321 live check of the hosted rules, AL-212 al-core Docker image for AWS, AL-324 service account file in the container, AL-284 auditTxHash recovery, AL-316 seed verified emails, AL-329 SCHEMA failure reasons (all 18 listed with PRs in `dumi/sprint-3-summary.md`) |
+| Nic | AL-337 admin portal (#284), AL-223 shared AWS infrastructure and AL-180 al-ai on AWS (the deployment), the seven infrastructure fix PRs (#259 to #265) |
+| Dumi | AL-183 contracts on Polygon Amoy with a note minted from AWS, AL-331 Amoy RPC fixes, AL-334 brokers cannot read AI calls, AL-330 request-id logging, AL-72 Stripe fee intent and webhook, AL-323 Stripe fee key fix, AL-322 Stripe settings in the Docker stack, AL-73 support requests endpoint, AL-74 reviews endpoint, AL-68 rate shock, AL-69 house price downturn, AL-181 hosted Firebase project, AL-321 live check of the hosted rules, AL-212 al-core Docker image for AWS, AL-324 service account file in the container, AL-284 auditTxHash recovery, AL-316 seed verified emails, AL-329 SCHEMA failure reasons (all 18 listed with PRs in dumi/sprint-3-summary.md) |
 | Ibrahima | AL-44 fast-track fee, AL-45 support request, AL-46 rate and review, AL-310 message sender, AL-311 verify email, AL-313 tab bar, AL-184 demo build on the live backend |
-| Nikoloz | AL-333 3D loan file (#280), AL-347 overview pages (#285), AL-348 rate shock redesign (#286), AL-349 loan file and affordability (#287), AL-40 affordability bands (#292), AL-41 / AL-163 house price fall page (#289), AL-30 committee re-run (#290), AL-196 / AL-213 HELOC review |
+| Nikoloz | AL-333 3D loan file (#280), AL-347 overview pages (#285), AL-348 rate shock redesign (#286), AL-349 loan file and affordability (#287), AL-40 affordability bands (#292), AL-41 / AL-163 house price fall page (#289), AL-30 committee re-run (#290), AL-196 / AL-213 HELOC review (#141, #190, #206, merged before Sprint 3 and closed in Sprint 3) |
 
 ### Unfinished or still open
 
@@ -71,6 +76,7 @@ Taken from each person's part. Every story listed here is Done in Jira.
 | AL-196 / AL-213: HELOC browser sign-off | Nikoloz | Needs a HELOC application that is not already approved |
 | AL-27: three-month rate limit | Nic | The code and the criterion still disagree |
 | al-ai CI emulator tests | Nic, with Dumi | Not started |
+| AL-223 criterion 6: `./deploy/al down` at the end of the sprint, `up` again for demo week | Nic | Ticket Done; the down/up step is still to happen |
 
 ### Burnup chart
 
@@ -305,10 +311,10 @@ These are improvements I would suggest discussing with the team before agreeing 
 | AL-347 | Underwriter and broker overview pages | #285 | Done |
 | AL-348 | Rate shock page redesign | #286 | Done |
 | AL-349 | Loan file and affordability improvements | #287 | Done |
-| AL-196 | HELOC application review | HELOC implementation | Done |
-| AL-213 | HELOC web integration | HELOC implementation | Done |
+| AL-196 | HELOC application review | #141, #190, #206 (merged before Sprint 3; reviewed and closed in Sprint 3) | Done |
+| AL-213 | HELOC web integration | #141, #190, #206 (merged before Sprint 3; reviewed and closed in Sprint 3) | Done |
 | AL-40 | Rate shock and affordability bands | #266, #286, #292 | Done |
-| AL-41 | House price downturn simulation | #256, #289 (AL-163) | Done |
+| AL-41 | House price downturn simulation | #256 (backend, Dumi), #289 (AL-163) | Done |
 | AL-163 | House price downturn web page | #289 | Done |
 | AL-30 | Committee functionality and re-run | #290 (re-run implementation) | Done |
 
@@ -329,7 +335,7 @@ Although the development work has been merged and the relevant Jira stories are 
 
 These are outstanding testing and evidence requirements rather than unfinished development work. There are no unmerged implementation PRs among the stories covered in this review.
 
-## Burndown Chart
+## Burnup chart (my own work)
 
 From my own work, a noticeable amount of development was completed towards the end of the sprint, with PRs #289, #290 and #292 all being merged on 28 November. This shows why we should aim to complete reviews and acceptance testing earlier, rather than having several features finalised close to the submission deadline.
 

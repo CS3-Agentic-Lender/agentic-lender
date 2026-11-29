@@ -73,10 +73,10 @@ These are improvements I would suggest discussing with the team before agreeing 
 | AL-347 | Underwriter and broker overview pages | #285 | Done |
 | AL-348 | Rate shock page redesign | #286 | Done |
 | AL-349 | Loan file and affordability improvements | #287 | Done |
-| AL-196 | HELOC application review | HELOC implementation | Done |
-| AL-213 | HELOC web integration | HELOC implementation | Done |
+| AL-196 | HELOC application review | #141, #190, #206 (merged before Sprint 3; reviewed and closed in Sprint 3) | Done |
+| AL-213 | HELOC web integration | #141, #190, #206 (merged before Sprint 3; reviewed and closed in Sprint 3) | Done |
 | AL-40 | Rate shock and affordability bands | #266, #286, #292 | Done |
-| AL-41 | House price downturn simulation | #256, #289 (AL-163) | Done |
+| AL-41 | House price downturn simulation | #256 (backend, Dumi), #289 (AL-163) | Done |
 | AL-163 | House price downturn web page | #289 | Done |
 | AL-30 | Committee functionality and re-run | #290 (re-run implementation) | Done |
 
@@ -97,7 +97,7 @@ Although the development work has been merged and the relevant Jira stories are 
 
 These are outstanding testing and evidence requirements rather than unfinished development work. There are no unmerged implementation PRs among the stories covered in this review.
 
-## Burndown Chart
+## Burnup chart (my own work)
 
 From my own work, a noticeable amount of development was completed towards the end of the sprint, with PRs #289, #290 and #292 all being merged on 28 November. This shows why we should aim to complete reviews and acceptance testing earlier, rather than having several features finalised close to the submission deadline.
 

@@ -73,7 +73,7 @@ So the shock adds €323.66 a month to the repayment, raises the DTI by 5.18 poi
 
 `app/rate_shock.py` and `app/affordability.py` import only the Python standard library, so the real `rate_shock.run` function can be called directly, with no service, sign-in or Firestore. This is the function `POST /ai/portfolio/rate-shock` calls once it has loaded the applications.
 
-Command, run from `al-ai/` in the `feature/AL-40-band-chart-and-worked-example` worktree (al-ai as on `main` at ebcfa88):
+Command, run from `al-ai/` with al-ai as on `main` at ebcfa88 (`rate_shock.py` and `affordability.py` are unchanged at the end-of-sprint `main`, b0d97c2):
 
 ```powershell
 py -3 -I -c "import sys, json; sys.path.insert(0, '.'); from app import rate_shock; loan = rate_shock.Loan(application_id='app-deliberated', loan_eur=265000, term_years=30, gross_income_eur=75000, take_home_monthly_eur=4300, debts_monthly_eur=1000, living_costs_monthly_eur=1200, benchmark_rate_pct=4.0, rate_source='stored'); print(json.dumps(rate_shock.run([loan], 200), indent=2))"

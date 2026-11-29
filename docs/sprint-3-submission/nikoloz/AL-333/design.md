@@ -18,4 +18,6 @@ three.js 0.170.0 loads lazily. Scenes pause off screen, release WebGL and respec
 
 ## Evidence
 
-[PR #280](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/280), merged 23 Nov. Team decision 23 Nov: underwriters see committee reasoning; brokers keep outcome and conditions.
+[PR #280](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/280), merged 23 Nov (3efeea3).
+
+Team decision 23 Nov: underwriters see the committee's votes and reasoning; brokers should see the outcome and conditions. PR #280 hid the committee from brokers, who keep the underwriter's decision on the file. A broker view of the committee's recommendation and conditions was not built: both reviewers of PR #280 (Nic and Ibrahima) noted this, and it remains open.

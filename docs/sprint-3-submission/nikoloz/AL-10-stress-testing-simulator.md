@@ -14,7 +14,7 @@
 | Item | Detail |
 |---|---|
 | Epic | AL-10 Stress-Testing Simulator |
-| Owner | Nikoloz (portal); backend work by Dumi/Nic |
+| Owner | Nikoloz (portal); the al-ai portfolio endpoints by Solomon (Dumi), AL-68 and AL-69 |
 | Sprint | Sprint 3 |
 | Wireframes | AL-40/wireframe.png, AL-41/wireframe.png, AL-348/wireframe.png |
 
@@ -30,9 +30,7 @@ As an underwriter, I want to change the portfolio's rate or house-price assumpti
 
 ## Preconditions
 
-- The underwriter is signed in and the portfolio endpoints are reachable.
-- For house prices, the open portal branch is needed until PR #289 merges.
-- Hosted calculations need the pending URL correction.
+- The underwriter is signed in and the al-ai portfolio endpoints are reachable. On the live site the page reaches them through the API gateway (PR #288, merged 27 Nov).
 
 **Trigger:** the underwriter opens the stress page.
 
@@ -41,14 +39,14 @@ As an underwriter, I want to change the portfolio's rate or house-price assumpti
 1. Open rate shock. The page starts at +200 bps.
 2. Select +100 to +300 bps, or use a preset, then recalculate.
 3. The portal calls POST /ai/portfolio/rate-shock.
-4. Read after-rise DTI towers against 40%/50% rings, tiles and Every application.
+4. Read the after-rise DTI towers against the 40%/50% rings, the tiles, the "Affordability bands, before and after" chart (PR #292) and "Every application".
 5. Follow a loan-file link to examine an application.
 
 ## Alternative flows
 
-- House prices, pending merge: open /underwriter/stress/house-prices, choose a fall from 0-40% in steps of 5 and call POST /ai/portfolio/downturn.
-- Read LTV towers against 80%/90%, before/after counts and exposure above 90%.
-- Open Loans crossing 90% or Every application, then follow a loan-file link.
+- House prices (PR #289, merged 28 Nov): open /underwriter/stress/house-prices, choose a fall from 0-40% in steps of 5 and call POST /ai/portfolio/downturn.
+- Read the LTV towers against 80%/90%, the "LTV exposure, before and after" chart (counts above 80% and 90%, and the amount above 90% after the fall).
+- Open "Loans crossing 90%" or "Every application", then follow a loan-file link.
 - Without WebGL, use controls and tables.
 
 ## Exceptions
@@ -56,7 +54,7 @@ As an underwriter, I want to change the portfolio's rate or house-price assumpti
 - Loading, calculation error, empty portfolio and forbidden access have separate states.
 - Old replies do not overwrite a newer selection.
 - Skipped applications are listed with their reasons.
-- The deployed rate shock currently calls localhost; PR #288 fixes the base URL. A successful hosted calculation has not been recorded.
+- Until PR #288 merged on 27 Nov, the deployed rate shock called localhost; it now calls the API gateway. A successful signed-in calculation on the hosted site has not been recorded.
 
 ## Postconditions
 
@@ -74,15 +72,15 @@ The underwriter has read the returned scenario figures. This is an indicative si
 
 | Story | Delivery |
 |---|---|
-| AL-40 | Rate-shock page; portal subtask AL-162, backend AL-68 |
-| AL-41 | House-price fall; portal subtask AL-163 open, backend AL-69 Done |
+| AL-40 | Rate-shock page (PR #266, 24 Nov) and its before/after band chart (PR #292, 28 Nov); portal subtask AL-162 Done, backend AL-68 Done (Solomon (Dumi)) |
+| AL-41 | House-price fall page (PR #289, 28 Nov); portal subtask AL-163 Done, backend AL-69 Done (Solomon (Dumi)) |
 
-AL-348 is the merged rate-shock redesign; its parent is this Epic.
+AL-348, the rate-shock redesign (PR #286, merged 26 Nov), is related to this Epic (no parent set in Jira).
 
 ## Not built yet, and known limits
 
-The house-price page and the live URL correction are merged. House-price browser evidence is a sample preview. The original rate shock has a real local API check, with manually cached ECB data after a timeout. Neither proves the hosted scenario works.
+Both pages and the live URL correction are merged. The house-price browser evidence is a sample preview. The original rate shock has a real local API check, with ECB data cached by hand after a timeout. Neither shows that the hosted scenario works; no signed-in run on the live site has been recorded.
 
 ## Notes
 
-Evidence: the linked PR descriptions and their recorded test runs. Story test cases distinguish real API runs, sample previews and Not run checks.
+Evidence: the linked PR descriptions and their recorded test runs. The story test cases (AL-40, AL-41 and AL-348 test-case.pdf) say which checks were real API runs, which were sample previews and which were not run.

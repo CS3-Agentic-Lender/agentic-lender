@@ -9,7 +9,7 @@ A light page surrounds one dark 3D stage with docked controls. Towers use after-
 | PR | Title | Merged / state | By |
 |---|---|---|---|
 | [#286](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/286) | AL-348 Restyle the rate shock with a 3D view of the portfolio | 2026-11-26 (ebcfa88) | Nikoloz |
-| [#288](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/288) | Send the live rate shock to the API gateway instead of localhost | 2026-11-27 (merged) | Nikoloz |
+| [#288](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/288) | Send the live rate shock to the API gateway instead of localhost | 2026-11-27 (45106f2) | Nikoloz |
 
 ## Main files changed
 
@@ -23,16 +23,12 @@ A light page surrounds one dark 3D stage with docked controls. Towers use after-
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #286: npm test 1048 passed, then 1054 after 712a559. Unrelated admin timeouts pass alone. tsc -b, npm run build and betterleaks clean; three.js remains lazy.
+Commands run in al-web for PR #286: npm test 1048 passed (PR description); after review fix 712a559 the PR's "Web tests" CI run reported 1054 passed ([run 45732873541](https://github.com/CS3-Agentic-Lender/agentic-lender/actions/runs/45732873541)). Unrelated admin test timeouts passed when run alone. tsc -b, npm run build and betterleaks clean; three.js remains lazy-loaded.
 
-See test-case.md for individual browser, sample-preview, automated and Not run results.
+See test-case.pdf for the browser (26 Nov, ebcfa88), sample-preview, automated and Not run results. Sources: the linked PRs and main at ebcfa88.
 
 ## Limits and known issues
 
-Merged 26 Nov, ebcfa88. Presentation uses the existing response.
+Merged 26 Nov, ebcfa88. The page presents the existing rate-shock response.
 
-Before PR #288 the live page called localhost:5001. PR #288 merged on 27 Nov and the live page now calls the API gateway; a full authenticated hosted calculation has not been recorded.
-
-## Evidence
-
-The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+Before PR #288 the live page called localhost:5001. PR #288 (merged 27 Nov, 45106f2) points the live page at the API gateway. A full authenticated calculation on the hosted site has not been recorded.

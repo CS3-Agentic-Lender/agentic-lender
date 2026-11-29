@@ -22,16 +22,12 @@ The loan file has a 3D committee council and chain inside the Loan note card. Pi
 
 ## How it was tested
 
-Recorded commands were run in al-web, not during document preparation. PR #280: npx tsc -b clean; npm test 780 passed in 34 files; npm run build passed; betterleaks clean. The PR records 792 tests after review and approvals by Ibrahima and Nic; no later full-suite count was recorded.
+Commands run in al-web for PR #280: npx tsc -b clean; npm test 780 passed in 34 files; npm run build passed; betterleaks clean. After review, Nic's runs on 20864f2 recorded 792 of 792 passing, and Ibrahima and Nic approved. No later full-suite count was recorded.
 
-See test-case.md for individual browser, sample-preview, automated and Not run results.
+See test-case.pdf for the browser, sample-preview, automated and Not run results. Sources: the linked PR and its reviews, and main at ebcfa88.
 
 ## Limits and known issues
 
-Merged 23 Nov at 23:55, 3efeea3. The 23 Nov team decision supersedes the old broker-access wording in the PR body. Current main also permits read-only admins.
+Merged 23 Nov at 23:55, 3efeea3. The 23 Nov team decision supersedes the older broker-access wording in the PR body: the committee is shown to underwriters only. Brokers see the underwriter's decision (timeline and the Decision row), but the committee's recommendation and conditions are not shown to them on a mortgage file, although the team agreed they should be. Both reviewers noted this on PR #280; it was not built in Sprint 3. Since AL-337 (PR #284), admins can also open the loan file read-only: they see the committee but no controls.
 
-A real phone and non-Chromium browsers were not checked. Localhost hosted-data API calls encountered expected CORS refusal. The scene represents stored records, not a new transaction.
-
-## Evidence
-
-The linked PR descriptions and origin/main at ebcfa88. Test counts are historical evidence, not new submission-preparation runs.
+A real phone and non-Chromium browsers were not checked. Run locally against the hosted data, the API calls were refused by CORS, as expected. The scene represents stored records, not a new transaction.

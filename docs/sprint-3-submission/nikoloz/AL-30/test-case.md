@@ -2,29 +2,34 @@
 
 ## Sprint 3 update
 
-Evidence cut-off: 26 Nov 2026. Code audit against main ebcfa88 records criteria 1-3 met in code: agent details, disagreement marker, Market & Macro sources and memo headings. This is not a new browser pass. For steps 2-4 below: **re-test needed on a real run**.
+**Tested by:** Nikoloz Chilachava  
+**Sources:** criteria review on main at ebcfa88 on 26 Nov (AL-30 Jira status comment, 26 Nov); PR #290 tests and CI on fcc5c96 (26 Nov), merged 28 Nov as 5ab2d30; Sprint 2 browser runs of 10 and 15 Nov below.
+
+No browser run against a real committee run was made in Sprint 3. The 26 Nov review found criteria 1 to 3 met in the code on main; for criteria 2 to 4 a check on a real run is still needed.
+
+Still standing from Sprint 2: the 15 Nov browser Pass for criterion 1 on main at f41a283, where every stored field for the three voting agents matched `ai_runs/run-app-approved`. It was run on the console before the 23 Nov redesign (PR #280), so it is not counted as a Sprint 3 result.
 
 | # | Criterion | Steps | Expected | Actual | Result |
 |---|---|---|---|---|---|
-| 1 | "For an application's latest committee run, the console shows each agent's vote (Approve / Conditionally Approve / Decline), rating, concerns, conditions and report, with the provider and model that produced it." | Open the latest run as an underwriter; inspect each voting agent. | All named stored fields appear for each agent. | Main ebcfa88 audit confirms the fields; historical seeded-field browser Pass is retained below. No new Sprint 3 browser run. | Not run |
-| 2 | "The three votes sit side by side with an "agents disagree" marker when they differ; the Market & Macro report shows its outlook and source links but no vote." | Compare votes and open a real Market & Macro report. | Side-by-side votes, disagreement marker, outlook and source links; no Macro vote. | Code audit confirms implementation. Historical seed showed disagreement but lacked stored Macro sources (Fail). Real-run re-test not done. | Not run |
-| 3 | "The strategist's memo shows under its fixed headings, with its original and effective recommendation and any condition the policy gate added." | Read a real strategist memo and policy gate. | Fixed headings, original/effective recommendation and added conditions. | Audit confirms implementation. Historical seed lacked headings (Fail); handwritten fixture checked the fix. Real-run re-test not done. | Not run |
-| 4 | ""View calls" lists every logged AI call for the run (time, agent, model, outcome); a failed run shows the failed step and reason with a "Re-run" button." | Open View calls and a failed run; select Re-run. | Every logged call, failure step/reason and a working re-run. | Audit confirms calls/failure details. Historical disabled Re-run failed; the working Re-run button merged in PR #290 on 28 Nov. Complete real browser re-run not done. | Not run |
-| 5 | "A broker sees the console only for their own clients' applications." | Compare the original broker criterion with the agreed access rule. | Apply the 23 Nov team decision: underwriter committee; broker outcome and conditions. | Changed on 23 Nov, recorded on AL-333 and comment 10955. Main enforces the revised rule; new browser check remains Not run. Historical own-client broker Pass tested the previous rule. | Changed by team decision |
+| 1 | "For an application's latest committee run, the console shows each agent's vote (Approve / Conditionally Approve / Decline), rating, concerns, conditions and report, with the provider and model that produced it." | Open the latest run as an underwriter; inspect each voting agent. | All named stored fields appear for each agent. | 26 Nov review of main ebcfa88: all named fields and the prompt version are shown for each voting agent. 15 Nov browser Pass on seeded data (Sprint 2 record below). | Not run in Sprint 3 (Sprint 2 browser Pass) |
+| 2 | "The three votes sit side by side with an 'agents disagree' marker when they differ; the Market & Macro report shows its outlook and source links but no vote." | Compare votes and open a real Market & Macro report. | Side-by-side votes, disagreement marker, outlook and source links; no Macro vote. | 26 Nov review of main ebcfa88: votes side by side on the committee stage with "Votes disagree"; Market & Macro shows its outlook and dated source links from its logged call, and no vote. The 15 Nov seed had no stored sources (Fail). Real-run check not done. | Not run |
+| 3 | "The strategist's memo shows under its fixed headings, with its original and effective recommendation and any condition the policy gate added." | Read a real strategist memo and policy gate. | Fixed headings, original/effective recommendation and added conditions. | 26 Nov review of main ebcfa88: memo under its stored headings, original and effective recommendation, and the policy gate's changes and conditions. The seeded memo has no headings (Fail on 15 Nov); a hand-made memo in the real format was checked in the browser on the fix branch (PR #207). Real-run check not done. | Not run |
+| 4 | "'View calls' lists every logged AI call for the run (time, agent, model, outcome); a failed run shows the failed step and reason with a 'Re-run' button." | Open "View calls" and a failed run; select "Re-run". | Every logged call, failure step and reason, and a working re-run. | "View calls" and the failure details were seen in the browser on 15 Nov; "Re-run" was then disabled (Fail). PR #290 (merged 28 Nov) enables it: its tests cover underwriter-only access, one call per double click, the pending state and each error; Nic's review (26 Nov) checked the request and responses against al-ai. A browser re-run on a real failed run was not done. | Not run in the browser (automated tests pass) |
+| 5 | "A broker sees the console only for their own clients' applications." | Compare the original criterion with the agreed access rule. | The 23 Nov team decision applies: the committee shows only to underwriters (read-only to admins); a broker sees the decision, not the committee. | Changed by the team on 23 Nov (team-decision comment on AL-333, 23 Nov; AL-30 status comment, 26 Nov). On main the loan file renders the console only for an underwriter or admin, and a PR #280 test checks that a broker never gets it. The AL-333 test case records a 26 Nov browser check as the seeded broker: no committee tabs or votes. The 15 Nov own-client broker Pass tested the earlier rule. | Changed by team decision |
 
-The old broker-access step 5 below describes the previous rule. The current criterion is recorded as Changed by team decision, rather than a test pass. Current main also permits read-only admins.
+PR #290: 74 tests pass in the two touched files. Locally the full suite passed 1127 of 1133 in both runs; five failing files passed alone after load timeouts, and the sign-out alert test on /broker also failed on untouched main (fixed separately in PR #291 on 28 Nov). The PR's CI run on fcc5c96 passed 1133 of 1133 in 59 files ([run 45898340879](https://github.com/CS3-Agentic-Lender/agentic-lender/actions/runs/45898340879)). The hosted CORS preflight to the re-run route returned 200 with POST allowed; this is not a completed committee run. tsc -b, build and betterleaks clean.
 
-PR #290: 74 tests pass in the two touched files. Full suite 1127/1133 in both runs; five failing files pass alone after load timeouts. The sign-out alert test on /broker also failed on untouched main; it was fixed separately in PR #291 on 28 Nov. Hosted preflight returns 200 with POST allowed; this is not a completed committee run. tsc -b, build and betterleaks clean. The suite is not entirely passing.
+Jira shows AL-30 resolved on 27 Nov; PR #290 merged on 28 Nov.
 
 ## Sprint 2 record
 
-The historical steps and outcomes below are retained. The Actual result column summarises the original notes.
+The steps and outcomes below are the Sprint 2 record. The Actual result column summarises the original notes. Step 5 tested the broker rule that applied before the 23 Nov team decision.
 
 **Story:** As an underwriter, I read each agent's reasoning trail and the committee's consensus
 
 **Tested by:** Nikoloz Chilachava  
 **Date run:** 10 Nov 2026  
-**Build:** `feature/AL-156-deliberation-console` at commit `32029c4` (PR #195, open)  
+**Build:** `feature/AL-156-deliberation-console` at commit `32029c4` (PR #195, then open; merged 12 Nov)  
 **Re-run:** 15 Nov 2026 on `main` at `f41a283` (after #195 merged on 12 Nov), emulators started from main's seed.
 
 ## Preconditions
