@@ -9,11 +9,11 @@ AL-196,Story,"As an underwriter, I review a HELOC application with its combined 
 AL-310,Story,iOS: show who sent each message when the lending officer replies,Done,Ibrahima Toure,Medium,2,AL-11,mobile,2026-11-13,2026-11-16
 AL-311,Story,"As a borrower, I'm told to verify my email after sign-up and can resend the link",Done,Ibrahima Toure,Medium,,AL-4,mobile,2026-11-16,2026-11-18
 AL-313,Story,"As a borrower, I move around the app with a tab bar (Home, Property, Messages, Profile)",Done,Ibrahima Toure,High,,AL-4,mobile,2026-11-16,2026-11-18
-AL-333,Story,"As an underwriter, I read a loan file whose committee and loan note are shown as clear 3D views of the stored data",Done,Nikoloz Chilachava,Medium,,,web,2026-11-23,2026-11-23
+AL-333,Story,"As an underwriter, I read a loan file whose committee and loan note are shown as clear 3D views of the stored data",Done,Nikoloz Chilachava,Medium,,AL-7,web,2026-11-23,2026-11-23
 AL-337,Story,"As an admin, I manage staff accounts and handle the app's reviews and support requests",Done,Nicholas Groenewald,Medium,,AL-336,core web,2026-11-24,2026-11-25
-AL-347,Story,"As an underwriter or broker, I land on an Overview that shows my work queue and key figures",Done,Nikoloz Chilachava,Medium,8,,web,2026-11-25,2026-11-26
-AL-348,Story,"As an underwriter, I run the rate shock on a redesigned page with a 3D view of the portfolio",Done,Nikoloz Chilachava,Medium,5,,web,2026-11-25,2026-11-26
-AL-349,Story,"As an underwriter, I read a tighter loan file with no empty boxes and the affordability figures shown",Done,Nikoloz Chilachava,Medium,3,,web,2026-11-25,2026-11-26
+AL-347,Story,"As an underwriter or broker, I land on an Overview that shows my work queue and key figures",Done,Nikoloz Chilachava,Medium,8,AL-4,web,2026-11-25,2026-11-26
+AL-348,Story,"As an underwriter, I run the rate shock on a redesigned page with a 3D view of the portfolio",Done,Nikoloz Chilachava,Medium,5,AL-10,web,2026-11-25,2026-11-26
+AL-349,Story,"As an underwriter, I read a tighter loan file with no empty boxes and the affordability figures shown",Done,Nikoloz Chilachava,Medium,3,AL-8,web,2026-11-25,2026-11-26
 AL-129,Task,AI: Amazon Bedrock variant for the deployed affordability agent,Done,Nicholas Groenewald,High,,AL-7,ai ready-agent-assisted,2026-09-29,2026-11-17
 AL-174,Task,Sprint 3 retrospective,Done,Nikoloz Chilachava,Highest,,AL-15,docs,2026-09-29,2026-11-28
 AL-180,Task,Deploy the al-ai service to AWS,Done,Nicholas Groenewald,High,,AL-15,ai ready-for-human,2026-09-29,2026-11-24

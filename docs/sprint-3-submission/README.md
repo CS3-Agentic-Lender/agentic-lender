@@ -51,11 +51,11 @@ For each sprint the brief asks for the sprint deliverable and the sprint documen
 | AL-310 iOS: show who sent each message when the lending officer replies | Ibrahima | AL-11 Messaging | Done | `ibrahima/AL-310/` |
 | AL-311 As a borrower, I'm told to verify my email after sign-up and can resend the link | Ibrahima | AL-4 Accounts & Roles | Done | `ibrahima/AL-311/` |
 | AL-313 As a borrower, I move around the app with a tab bar (Home, Property, Messages, Profile) | Ibrahima | AL-4 Accounts & Roles | Done | `ibrahima/AL-313/` |
-| AL-333 As an underwriter, I read a loan file whose committee and loan note are shown as clear 3D views of the stored data | Nikoloz | none set | Done | `nikoloz/AL-333/` |
+| AL-333 As an underwriter, I read a loan file whose committee and loan note are shown as clear 3D views of the stored data | Nikoloz | AL-7 AI Credit Committee | Done | `nikoloz/AL-333/` |
 | AL-337 As an admin, I manage staff accounts and handle the app's reviews and support requests | Nic | AL-336 Administration | Done | `nic/AL-337/` |
-| AL-347 As an underwriter or broker, I land on an Overview that shows my work queue and key figures | Nikoloz | none set | Done | `nikoloz/AL-347/` |
-| AL-348 As an underwriter, I run the rate shock on a redesigned page with a 3D view of the portfolio | Nikoloz | none set | Done | `nikoloz/AL-348/` |
-| AL-349 As an underwriter, I read a tighter loan file with no empty boxes and the affordability figures shown | Nikoloz | none set | Done | `nikoloz/AL-349/` |
+| AL-347 As an underwriter or broker, I land on an Overview that shows my work queue and key figures | Nikoloz | AL-4 Accounts & Roles | Done | `nikoloz/AL-347/` |
+| AL-348 As an underwriter, I run the rate shock on a redesigned page with a 3D view of the portfolio | Nikoloz | AL-10 Stress-Testing Simulator | Done | `nikoloz/AL-348/` |
+| AL-349 As an underwriter, I read a tighter loan file with no empty boxes and the affordability figures shown | Nikoloz | AL-8 Origination Pipeline | Done | `nikoloz/AL-349/` |
 
 The deployment Tasks, both Done: AL-223 Set up the shared AWS infrastructure with Terraform (`nic/AL-223/`) and AL-180 Deploy the al-ai service to AWS (`nic/AL-180/`).
 
@@ -74,3 +74,4 @@ Same ownership rule as Sprint 2: whoever wrote its Sprint 2 use case, then its S
 | AL-15 | Project Infrastructure (the AWS deployment) | Nic | `nic/AL-15-project-infrastructure.pdf` |
 | AL-194 | Home equity line of credit (HELOC) | Ibrahima | `ibrahima/AL-194-heloc.pdf` |
 | AL-336 | Administration | Nic | `nic/AL-336-administration.pdf` |
+| AL-8 | Origination Pipeline | Dumi | Unchanged from Sprint 2: `code/docs/sprint-2-submission/dumi/AL-8-origination-pipeline.pdf`. Its one Sprint 3 story, AL-349, only tidies the loan file screen |
