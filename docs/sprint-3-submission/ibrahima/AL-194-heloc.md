@@ -6,7 +6,7 @@
 
 - **No new HELOC story of mine this sprint.** The borrower side (AL-195) was finished in Sprint 2.
 - **AL-31 is Done.** The status screen shows a HELOC's combined LTV against the 80% limit, with DTI and approval likelihood, once the AI committee run has completed (main flow step 9).
-- **The underwriter's HELOC review (AL-196, Nikoloz) carried over into Sprint 3** and is In Progress on 26 Nov (subtask AL-213).
+- **The underwriter's HELOC review (AL-196, Nikoloz) carried over into Sprint 3 and is Done** (AL-196 and its subtask AL-213 resolved 26 Nov; #141, #190 and #206 merged).
 - The rest of this use case is as handed in for Sprint 2.
 
 ## What changed in Sprint 2
@@ -15,7 +15,7 @@
 - **The HELOC fields are in al-core (AL-197, Dumi, Done).** A HELOC is saved with `loanType: heloc` and needs no asking price (#120).
 - **After submitting,** once the AI committee has run, the status screen shows the HELOC's combined LTV against the 80% limit, with DTI and approval likelihood (AL-31, In Progress). The backend that writes these figures merged on 9 Nov (#185): on submit a HELOC's likelihood is Unknown, and the combined LTV and a likelihood label are written when the committee run completes. On 6 Nov I saw the figures on a seeded HELOC, not yet on a freshly submitted one. (Main flow step 9.)
 - **Checked end to end on 6 Nov:** the reference home gave a €59,883 line, matching the endpoint, and a submitted HELOC was saved with `loanType: heloc` and status Applied.
-- **Still to come:** the underwriter's HELOC review in the portal (AL-196, Nikoloz, In Progress on 10 Nov: the first part of its subtask AL-213 is merged, #141, showing the loan type in the queue and the HELOC collateral in the loan file, and the rest is in review).
+- **Still to come at the end of Sprint 2:** the underwriter's HELOC review in the portal (AL-196, Nikoloz). The first part of its subtask AL-213 was merged (#141, the loan type in the queue and the HELOC collateral in the loan file). It was finished in Sprint 3.
 
 ## Overview
 
@@ -25,7 +25,7 @@
 | Feature (from the brief) | The platform covers "mortgage or HELOC", and the loan note represents "mortgages/HELOCs". |
 | Owner | Ibrahima Toure (iOS, AL-195). The underwriter review is Nikoloz's (AL-196); the HELOC calculations are Nic's (AL-198) and the HELOC fields Dumi's (AL-197). |
 | Sprint | Sprint 1 (8 to 25 Oct 2026) built the wireframes and the mortgage-or-HELOC choice. Sprint 2 (27 Oct to 15 Nov 2026) built the check and the application; the underwriter review is in progress. Sprint 3 (16 to 28 Nov 2026): the underwriter review carried over (AL-196). |
-| Wireframes | Figma "AL-80 Borrower app", section HELOC (AL-205): https://www.figma.com/design/l1dzCYxViJsNVEceRstuH1?node-id=393-1604. Also `AL-195/wireframe.png` in this folder. |
+| Wireframes | Figma "AL-80 Borrower app", section HELOC (AL-205): https://www.figma.com/design/l1dzCYxViJsNVEceRstuH1?node-id=393-1604. |
 
 ## Goal
 
@@ -77,7 +77,7 @@ As a homeowner, I want to apply for a credit line against the value of my home, 
 
 ## Business rules
 
-- Combined LTV is (existing balance + requested line) / estimated value, capped at 80%. The brief gives no number, so 80% is our prototype assumption.
+- Combined LTV is (existing balance + requested line) / estimated value. It is not capped: a home whose balance is already above 80% shows a ratio above 80% and a zero line. The 80% limit caps the available line (next rule). The brief gives no number, so 80% is our prototype assumption.
 - The maximum line is 80% of the estimated value minus the mortgage balance. Never below zero, and no income multiple. Equity is the only limit, so the result always reads "Limited by equity". Income and monthly debts are asked for on the form but do not reduce the line: debts are judged by the credit committee.
 - The stress test assumes the line is fully drawn and repaid over the term at the benchmark rate plus 2 points.
 - The valuation model's estimate is the collateral value. It is indicative (trained on 2024 asking prices), so the screens say "estimated value", never "asking price", and a surveyor valuation condition is always added.
@@ -90,13 +90,13 @@ The check uses the same call as the mortgage check: `docs/diagrams/02-flow-affor
 
 ## Stories in this epic
 
-| Story | What | Owner | Sprint | Status on 6 Nov |
+| Story | What | Owner | Sprint | Status |
 |---|---|---|---|---|
-| AL-195 | As a homeowner, I apply for a HELOC against my property's value | Ibrahima | Sprint 1 to 2 | Done: choice (#62), check (#112), application (#143); euro amount fixes #158 and #166 |
-| AL-196 | As an underwriter, I review a HELOC application with its combined LTV and collateral value | Nikoloz | Sprint 2 | In Progress on 10 Nov (subtask AL-213: #141 merged, a second PR in review) |
+| AL-195 | As a homeowner, I apply for a HELOC against my property's value | Ibrahima | Sprint 1 to 2 | Done (Sprint 2): choice (#62), check (#112), application (#143); euro amount fixes #158 and #166 |
+| AL-196 | As an underwriter, I review a HELOC application with its combined LTV and collateral value | Nikoloz | Sprint 2 to 3 | Done on 26 Nov (subtask AL-213: #141, #190 and #206 merged) |
 
 ## Notes
 
 - Scope decision recorded in `docs/infrastructure.md` and agreed with Seamus: a lighter HELOC flow on the same pipeline as mortgages.
 - Backend subtasks: AL-197 HELOC fields (Dumi, Done, #120) and AL-198 HELOC calculations (Nic, Done, #95).
-- Test case: `AL-195/test-case.pdf` in this folder (Sprint 2).
+- Test case: handed in with the Sprint 2 submission (AL-195).

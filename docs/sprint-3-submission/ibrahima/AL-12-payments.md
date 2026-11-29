@@ -45,7 +45,7 @@ As a borrower, I want my property appraisal done faster, so I pay a €150 fast-
 
 - **A. Card declined.** At step 4, Stripe refuses the card and says so in its sheet ("Your card was declined."). The sheet stays open, the fee stays unpaid, and the borrower can try another card on the same payment.
 - **B. Not now.** At step 1 the borrower taps Not now; nothing is charged and the offer stays on the status screen.
-- **C. Decided before paying.** If the underwriter decides the application while the fee screen is open, the screen switches to "Fast-track no longer applies": "Your application has already been decided, so fast-track no longer applies. Nothing was charged."
+- **C. Decided before paying.** If the underwriter decides the application while the fee screen is open and the Stripe sheet has not opened yet, the screen switches to "Fast-track no longer applies": "Your application has already been decided, so fast-track no longer applies. Nothing was charged." If the Stripe sheet is already open, the decision does not interrupt it: the payment can still go through, and the webhook records it as usual.
 - **D. Already paid.** If al-core already has a successful payment for this application (for example the app closed before the webhook arrived), the app waits for the webhook and shows the receipt instead of charging again.
 
 ## Exceptions

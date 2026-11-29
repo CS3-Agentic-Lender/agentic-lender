@@ -19,7 +19,7 @@
 
 - **Borrower:** signed in to the iOS app.
 - **al-core:** saves support requests (`POST /core/support-requests`) and the one review per borrower (`PUT /core/reviews/me`).
-- **Underwriter:** reads every support request and review in Firestore.
+- **Admin:** reads every support request and review (portal inbox). Underwriters can't read them.
 
 ## Preconditions
 
@@ -64,7 +64,7 @@
 
 ## Business rules
 
-- A borrower reads only their own support requests; underwriters read all of them.
+- A borrower reads only their own support requests; an admin reads all of them. No one else can, underwriters included (Firestore rules and their tests).
 - One review per borrower: the document id is the borrower's uid, which al-core takes from the sign-in token, never from the request.
 - A borrower can't change anyone else's review (rules tests).
 
