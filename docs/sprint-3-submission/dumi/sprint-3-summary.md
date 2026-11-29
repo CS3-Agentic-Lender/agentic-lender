@@ -29,7 +29,7 @@ All 18 are Done in Jira, with their PRs merged into `main`.
 
 ## Fixes without a ticket
 
-- [#293](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/293): the hosted admin test expected a Unix path and failed on Windows. Open, waiting for Nic's review.
+- [#293](https://github.com/CS3-Agentic-Lender/agentic-lender/pull/293): the hosted admin test expected a Unix path and failed on Windows. Merged 28 Nov, reviewed by Nic.
 
 ## What I built
 
