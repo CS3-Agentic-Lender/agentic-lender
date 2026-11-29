@@ -57,7 +57,7 @@ Taken from each person's part. Every story listed here is Done in Jira.
 | Owner | Stories Done |
 |---|---|
 | Nic | AL-337 admin portal (#284), the AWS deployment, the seven infrastructure fixes (#259 to #265) |
-| Dumi | AL-183 contracts on Polygon Amoy with a note minted from AWS, AL-331 Amoy RPC fixes, AL-334 brokers cannot read AI calls, AL-330 request-id logging, AL-72 Stripe webhook on AWS |
+| Dumi | AL-183 contracts on Polygon Amoy with a note minted from AWS, AL-331 Amoy RPC fixes, AL-334 brokers cannot read AI calls, AL-330 request-id logging, AL-72 Stripe fee intent and webhook, AL-323 Stripe fee key fix, AL-322 Stripe settings in the Docker stack, AL-73 support requests endpoint, AL-74 reviews endpoint, AL-68 rate shock, AL-69 house price downturn, AL-181 hosted Firebase project, AL-321 live check of the hosted rules, AL-212 al-core Docker image for AWS, AL-324 service account file in the container, AL-284 auditTxHash recovery, AL-316 seed verified emails, AL-329 SCHEMA failure reasons (all 18 listed with PRs in `dumi/sprint-3-summary.md`) |
 | Ibrahima | AL-44 fast-track fee, AL-45 support request, AL-46 rate and review, AL-310 message sender, AL-311 verify email, AL-313 tab bar, AL-184 demo build on the live backend |
 | Nikoloz | AL-333 3D loan file (#280), AL-347 overview pages (#285), AL-348 rate shock redesign (#286), AL-349 loan file and affordability (#287), AL-40 affordability bands (#292), AL-41 / AL-163 house price fall page (#289), AL-30 committee re-run (#290), AL-196 / AL-213 HELOC review |
 
