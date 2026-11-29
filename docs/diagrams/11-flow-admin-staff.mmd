@@ -1,0 +1,18 @@
+sequenceDiagram
+  autonumber
+  actor A as Admin
+  participant W as al-web (/admin)
+  participant C as al-core API
+  participant FA as Firebase Auth
+  participant FS as Firestore
+  actor S as New broker or underwriter
+  A->>W: sign in, Staff, New staff member
+  W->>C: POST /core/admin/staff (admin's token)
+  C->>C: check the caller is an admin, check the fields
+  C->>FA: create the account with no password, set the role claim
+  C->>FS: write users/{uid} and log it in admin_actions
+  C-->>W: 201
+  W->>FA: send the set-your-password email
+  FA-->>S: email with the link
+  FS-->>W: staff list and recent activity update
+  Note over C,FS: Delete or role change is refused (with the reason)<br/>for a broker with borrowers or applications<br/>or an underwriter with sign-offs. Admin rows have no actions.
