@@ -24,7 +24,7 @@
 | Epic | AL-194 Home equity line of credit (HELOC) |
 | Feature (from the brief) | The platform covers "mortgage or HELOC", and the loan note represents "mortgages/HELOCs". |
 | Owner | Ibrahima Toure (iOS, AL-195). The underwriter review is Nikoloz's (AL-196); the HELOC calculations are Nic's (AL-198) and the HELOC fields Dumi's (AL-197). |
-| Sprint | Sprint 1 (8 to 25 Oct 2026) built the wireframes and the mortgage-or-HELOC choice. Sprint 2 (27 Oct to 15 Nov 2026) built the check and the application; the underwriter review is in progress. Sprint 3 (16 to 28 Nov 2026): the underwriter review carried over (AL-196). |
+| Sprint | Sprint 1 (8 to 25 Oct 2026) built the wireframes and the mortgage-or-HELOC choice. Sprint 2 (27 Oct to 15 Nov 2026) built the check and the application; the underwriter review is in progress. Sprint 3 (16 to 28 Nov 2026): the underwriter review carried over and was Done on 26 Nov (AL-196). |
 | Wireframes | Figma "AL-80 Borrower app", section HELOC (AL-205): https://www.figma.com/design/l1dzCYxViJsNVEceRstuH1?node-id=393-1604. |
 
 ## Goal
