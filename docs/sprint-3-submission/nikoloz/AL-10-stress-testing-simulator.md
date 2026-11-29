@@ -75,7 +75,7 @@ The underwriter has read the returned scenario figures. This is an indicative si
 | AL-40 | Rate-shock page (PR #266, 24 Nov) and its before/after band chart (PR #292, 28 Nov); portal subtask AL-162 Done, backend AL-68 Done (Solomon (Dumi)) |
 | AL-41 | House-price fall page (PR #289, 28 Nov); portal subtask AL-163 Done, backend AL-69 Done (Solomon (Dumi)) |
 
-AL-348, the rate-shock redesign (PR #286, merged 26 Nov), is related to this Epic (no parent set in Jira).
+AL-348, the rate-shock redesign (PR #286, merged 26 Nov), is a Story under this Epic.
 
 ## Not built yet, and known limits
 
