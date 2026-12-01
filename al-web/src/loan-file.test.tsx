@@ -453,6 +453,22 @@ describe('loan file minting', () => {
     expect(mint).toHaveBeenCalledOnce();
   });
 
+  it('offers a retry when the log listener drops out while following a cut-off mint', async () => {
+    const { loanFiles, mint } = setup('Underwriter Approved');
+    let reject!: (error: unknown) => void;
+    mint.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    await act(async () => reject(new ApiError('http', 'Gateway Timeout', 504)));
+    expect(screen.getByText('Still minting, following the log')).toBeInTheDocument();
+    // A refused read or a listener error reaches the page as a null log.
+    act(() => loanFiles.pushMintLog(null));
+    expect(screen.queryByText('Still minting, following the log')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Lost track of the mint. Check the loan file, or try again.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry mint' }));
+    expect(mint).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the log error when a followed mint fails, and offers a retry', async () => {
     const { loanFiles, mint } = setup('Underwriter Approved');
     mint.mockRejectedValueOnce(new ApiError('network', 'offline'));
