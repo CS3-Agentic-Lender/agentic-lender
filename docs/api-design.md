@@ -149,6 +149,7 @@ All endpoints below use the same host: `http://localhost:8000` on a laptop (the 
 | `POST /core/applications/{id}/mint` | Underwriter | Create the loan note and store its audit hash |
 | `POST /core/applications/{id}/close` | Underwriter | Mark a funded or declined application closed |
 | `GET /core/applications/{id}/audit-pack` | Underwriter, assigned broker | Return the audit record once the loan note exists |
+| `GET /core/applications/{id}/chain-decode` | Underwriter, assigned broker | Read the audit hash `store` and loan note `mint` transactions back from the chain, decoded with the contracts' ABIs, with what `recordOf` and `noteOf` hold now and the audit record with its check. `502` if the chain can't be read, `503` with no chain settings. Full shape in `al-core/README.md` |
 | `POST /core/applications/{id}/fee-intent` | The owner | Create a Stripe test payment for EUR 150 for an application that is Applied or AI Deliberated. No body. Returns `client_secret`, `payment_intent_id` and `amount_eur` (150), and saves the intent id with `feeStatus` `unpaid`. Asking again returns the same intent. A Draft, a decided application or one already paid is `409` |
 | `POST /core/webhooks/stripe` | Stripe | Record that the fee was paid: sets `feeStatus` `paid`, `feePaidAt` and `fastTrack` `true` in one write. `400` when Stripe's signature is missing or wrong |
 | `POST /core/applications/{id}/messages`, `.../messages/read` | Borrower, broker, underwriter on that application | Send a message or mark messages as read |
