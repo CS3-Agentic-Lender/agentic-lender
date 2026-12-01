@@ -52,7 +52,8 @@ export interface OnChainNote {
 
 export interface ChainDecode {
   application_id: string;
-  network: string;
+  network: string; // CHAIN_NETWORK on the server, such as localhost or amoy
+  chain_id: number;
   audit_registry: { hash: string | null; stored_at: number | null; transaction: { tx_hash: string } | null };
   loan_note: { note: OnChainNote | null; transaction: { tx_hash: string } };
   record: Record<string, unknown>;
@@ -108,6 +109,7 @@ function isChainDecode(value: unknown, applicationId: string): value is ChainDec
 
   return (
     typeof value.network === 'string' &&
+    typeof value.chain_id === 'number' &&
     isMap(registry) &&
     (registry.hash === null || typeof registry.hash === 'string') &&
     (registry.stored_at === null || typeof registry.stored_at === 'number') &&
@@ -174,7 +176,16 @@ export function chainDecodeFailureMessage(error: unknown): string {
     return 'Could not read the chain. Please try again.';
   }
   if (error.status === 503) {
-    return 'The blockchain is not set up on this server, so there is nothing to decode.';
+    // Only al-core's chain setup says this; a 503 from the token check (Firebase unreachable) is a plain outage.
+    return error.message.startsWith('The blockchain is not set up')
+      ? 'The blockchain is not set up on this server, so there is nothing to decode.'
+      : "Couldn't reach the server. Try again.";
+  }
+  if (error.status === 401) {
+    return 'Your session has expired. Sign in again.';
+  }
+  if (error.status === 409) {
+    return "The decision record for this loan note isn't stored yet, so there is nothing to check.";
   }
   if (error.status === 502) {
     // al-core's reason, such as "the chain could not be read: ConnectionError", as a sentence.

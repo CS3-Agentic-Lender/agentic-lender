@@ -115,12 +115,15 @@ function ExplorerLink({ network, hash }: { network: string; hash: string | null 
   ) : null;
 }
 
-// The underwriter's name from their profile; their id until it loads, or for good when the profile can't be read (a broker can't).
-function useUnderwriterName(uid: string | null) {
+type Viewer = 'broker' | 'underwriter';
+
+// The underwriter's name from their profile, or null until it loads or when it can't be read. A broker may not read
+// profiles, so for a broker it is never asked.
+function useUnderwriterName(uid: string | null, viewer: Viewer) {
   const service = useAuditPackService();
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
-    if (uid === null) {
+    if (uid === null || viewer === 'broker') {
       return;
     }
     let current = true;
@@ -131,11 +134,11 @@ function useUnderwriterName(uid: string | null) {
     return () => {
       current = false;
     };
-  }, [service, uid]);
-  return name ?? uid;
+  }, [service, uid, viewer]);
+  return name;
 }
 
-function DecodeView({ decode }: { decode: ChainDecode }) {
+function DecodeView({ decode, viewer }: { decode: ChainDecode; viewer: Viewer }) {
   const { record, agent_calls: calls, audit_registry: registry, loan_note: loanNote, verification, network } = decode;
   const note = loanNote.note;
   const matches = (onChain: unknown, approved: unknown): Check =>
@@ -149,7 +152,9 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
     : null;
   const verdict = verdictOf(decode, checks ? Object.values(checks) : []);
   const signedOff = typeof record.signedOffAt === 'string' ? formatDateTime(new Date(record.signedOffAt)) : null;
-  const underwriter = text(useUnderwriterName(typeof record.underwriterId === 'string' && record.underwriterId !== '' ? record.underwriterId : null));
+  const underwriterId = typeof record.underwriterId === 'string' && record.underwriterId !== '' ? record.underwriterId : null;
+  const underwriterName = useUnderwriterName(underwriterId, viewer);
+  const underwriter = underwriterId === null ? 'Not recorded' : underwriterName ?? 'An underwriter';
   const style = verdictStyle[verdict.tone];
 
   return (
@@ -163,7 +168,7 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
       </div>
 
       <section aria-label="Loan note">
-        <h4 className="font-semibold">{note ? `Loan note #${note.token_id}` : 'Loan note'}</h4>
+        <h3 className="font-semibold">{note ? `Loan note #${note.token_id}` : 'Loan note'}</h3>
         {note && checks ? (
           <dl className="mt-1 divide-y divide-line/70">
             <Row check={checks.amount} label="Amount" value={formatEuro(note.principal_cents / 100)} />
@@ -179,7 +184,7 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
       </section>
 
       <section aria-label="Decision record">
-        <h4 className="font-semibold">Decision record</h4>
+        <h3 className="font-semibold">Decision record</h3>
         <dl className="mt-1 divide-y divide-line/70">
           <Row label="Decision" value={capitalise(text(record.decision))} />
           <Row label="Risk tier" value={text(record.riskTier)} />
@@ -207,6 +212,7 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
         </summary>
         <dl className="mt-2 space-y-3 rounded-xl border border-line bg-surface p-4">
           {[
+            ['Network', `${network} (chain ${decode.chain_id})`],
             ['Loan note transaction', loanNote.transaction.tx_hash],
             ['Decision record transaction', registry.transaction?.tx_hash ?? 'None'],
             ['Fingerprint of the record now', `0x${bare(verification.computed_hash)}`],
@@ -225,7 +231,7 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
 
 // "Check on the blockchain" on a loan file with a minted note: what was recorded, in an underwriter's terms.
 // al-core is asked only when the section is first opened; a 404 means it has no chain decode for this loan file yet.
-export function ChainDecodePanel({ applicationId }: { applicationId: string }) {
+export function ChainDecodePanel({ applicationId, viewer }: { applicationId: string; viewer: Viewer }) {
   const service = useAuditPackService();
   const [state, setState] = useState<DecodeState>({ status: 'closed' });
   const [open, setOpen] = useState(false);
@@ -263,16 +269,16 @@ export function ChainDecodePanel({ applicationId }: { applicationId: string }) {
               Reading the blockchain…
             </p>
           ) : state.status === 'unavailable' ? (
-            <p className="mt-4 text-sm text-muted">Not available yet.</p>
+            <p className="mt-4 text-sm text-muted">The blockchain check isn't available for this loan file.</p>
           ) : state.status === 'failed' ? (
-            <div className="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-error" role="alert">
+            <div className="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-error [overflow-wrap:anywhere]" role="alert">
               <p>{state.message}</p>
               <button className="btn btn-secondary mt-3" onClick={load} type="button">
                 Try again
               </button>
             </div>
           ) : state.status === 'ready' ? (
-            <DecodeView decode={state.decode} />
+            <DecodeView decode={state.decode} viewer={viewer} />
           ) : null}
         </div>
       ) : null}
