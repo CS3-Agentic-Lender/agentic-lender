@@ -20,6 +20,29 @@ final class MessagesBadgeUITests: EndToEndTestCase {
         XCTAssertTrue(waitForBadge(nil, on: messagesTab), "the badge clears once the message is read")
     }
 
+    /// A borrower can apply again once their last application ended; Messages moves to the new thread.
+    func testAnotherApplicationMovesTheBadgeAndMessagesToItsThread() async throws {
+        try signIn()
+        let messagesTab = app.tabBars.buttons["Messages"]
+        let first = try await testBorrower.seedSubmittedApplication()
+        try await testBorrower.seedBrokerMessage("About your first application", on: first)
+        XCTAssertTrue(waitForBadge("1", on: messagesTab))
+        messagesTab.tap()
+        waitFor("messages.thread")
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(waitForBadge(nil, on: messagesTab))
+        try await testBorrower.moveApplication(first, to: "Closed", history: [["to": "Closed", "at": Date()]])
+
+        let second = try await testBorrower.seedSubmittedApplication()
+        try await testBorrower.seedBrokerMessage("About your second application", on: second)
+
+        XCTAssertTrue(waitForBadge("1", on: messagesTab), "the badge reads \(String(describing: messagesTab.value))")
+        messagesTab.tap()
+        let message = { (text: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
+        XCTAssertTrue(message("About your second application").waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(message("About your first application").exists)
+    }
+
     /// The tab's badge is in its accessibility value ("1 item"), which is empty when there is no badge.
     private func waitForBadge(_ count: String?, on tab: XCUIElement) -> Bool {
         let deadline = Date().addingTimeInterval(Self.timeout)

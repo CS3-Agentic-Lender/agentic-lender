@@ -69,10 +69,9 @@ struct MainTabView: View {
             applicationCard.start()
             await inbox.start()
         }
-        // A first application submitted after the tabs opened: its thread has to be found then.
+        // An application submitted after the tabs opened: Messages moves to its thread.
         .onChange(of: applicationCard.submittedApplicationID) { _, submitted in
-            guard submitted != nil else { return }
-            Task { await inbox.applicationSubmitted() }
+            if let submitted { inbox.applicationSubmitted(submitted) }
         }
         .onChange(of: session.homeResetCount) { tabs.returnedHome() }
     }
