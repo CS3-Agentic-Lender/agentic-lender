@@ -58,13 +58,18 @@ def attempt_ended(attempt: dict) -> None:
 
 
 def provider_error_line(provider: str, error: str | None) -> str:
-    """A provider failure as one plain line: the HTTP status when there is one, never the provider's raw body, which brokers
-    could read here. The whole error stays in ai_calls and the run log."""
+    return f"{provider} error: {short_reason(error)}"
+
+
+def short_reason(error: str | None) -> str:
+    """An error as a few plain words for the trail, which brokers can read: the HTTP status when there is one, otherwise the
+    first line up to its first colon, so a provider's body or a quoted reply never reaches it. The whole error stays in ai_calls
+    and the run log."""
     status = re.search(r"HTTP (\d{3})", error or "")
     if status:
-        return f"{provider} error: HTTP {status.group(1)}"
-    first = (error or "no details").splitlines()[0]
-    return f"{provider} error: {first if len(first) <= 80 else first[:79] + '…'}"
+        return f"HTTP {status.group(1)}"
+    head = (error or "no details").splitlines()[0].split(":", 1)[0].strip() or "no details"
+    return head if len(head) <= 80 else head[:79] + "…"
 
 
 def waiting(pause_s: float) -> None:

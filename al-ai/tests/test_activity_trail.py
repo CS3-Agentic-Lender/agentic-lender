@@ -75,7 +75,7 @@ def test_a_failed_step_ends_its_trail_with_the_reason_and_the_steps_it_skips_hav
     record, _, store = tc.go(tc.MORTGAGE, tc.Providers(ollama=(500, b"down")), store=TrailStore())
     assert record["failed_step"] == "affordability"
     last = shape(store.trail("affordability"))[-1]
-    assert last.startswith("Failed after N s: ") and record["failure_reason"][:60] in last
+    assert last == "Failed after N s: HTTP 500"
     assert store.trail("strategist") == [] and store.trail("policy_gate") == []
 
 
@@ -123,3 +123,15 @@ def test_a_rejected_reply_line_never_quotes_the_reply():
     with activity.for_step(lines.append):
         activity.attempt_ended({"outcome": "invalid_reply", "error": "expected a vote, got: 'the borrower Ann Lee earns 92k'", "provider": "groq"})
     assert lines == ["Reply rejected: it didn't match the expected format"]
+
+
+def test_no_provider_body_reaches_any_trail_line_of_a_failed_step():
+    planted = b"PLANTED-SECRET-BODY borrower Ann Lee"
+    record, _, store = tc.go(tc.MORTGAGE, tc.Providers(ollama=(500, planted)), store=TrailStore())
+    assert record["failed_step"] == "affordability"
+    assert not any("PLANTED" in line for line in store.trail("affordability"))
+
+
+def test_a_reason_without_a_status_keeps_only_its_first_words():
+    assert activity.short_reason("search timed out: {'query': 'Ann Lee 92k'}") == "search timed out"
+    assert activity.short_reason(None) == "no details"

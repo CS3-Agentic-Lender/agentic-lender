@@ -309,7 +309,7 @@ def get_report(
             activity.note(f"{len(results[-1].hits)} search results")
         except clients.LlmError as exc:  # no search means no report: nothing is made up
             searches.append({"query": query, **(context or {}), "outcome": "error", "error": str(exc)})
-            activity.note(f"Search failed: {exc}")
+            activity.note(f"Search failed: {activity.short_reason(str(exc))}")
             return MarketResult(False, None, None, f"search failed: {exc}", searches=searches)
     facts = build_facts(official, results, today=today)
     if not facts["search_results"]:
