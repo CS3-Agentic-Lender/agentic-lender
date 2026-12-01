@@ -412,6 +412,35 @@ describe('login', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Email or password is incorrect.')).toBeInTheDocument();
   });
+
+  it('shows and hides the password without submitting, and signs in with it visible', async () => {
+    const auth = new FakeAuthService({
+      resolution: { role: 'broker', denialReason: null },
+      signInUser: brokerUser,
+    });
+    renderAt('/login', auth);
+    auth.restore(null);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Email address'), 'broker@example.test');
+    const password = screen.getByLabelText('Password');
+    await user.type(password, TEST_PASSWORD);
+    expect(password).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true');
+    expect(auth.signInCalls).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(screen.getByRole('button', { name: 'Show password' })).toHaveAttribute('aria-pressed', 'false');
+    expect(auth.signInCalls).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { name: 'Broker portal' })).toBeInTheDocument();
+    expect(auth.signInCalls).toEqual([{ email: 'broker@example.test', password: TEST_PASSWORD }]);
+  });
 });
 
 

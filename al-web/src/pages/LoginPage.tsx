@@ -12,6 +12,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -82,16 +83,31 @@ export function LoginPage() {
             <label className="mb-2 block font-semibold" htmlFor="password">
               Password
             </label>
-            <input
-              autoComplete="current-password"
-              className="min-h-12 w-full rounded-lg border border-line bg-surface px-4 text-ink disabled:opacity-60"
-              disabled={auth.action === 'signing-in'}
-              id="password"
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
+            <div className="relative">
+              <input
+                autoComplete="current-password"
+                className="min-h-12 w-full rounded-lg border border-line bg-surface pr-14 pl-4 text-ink disabled:opacity-60"
+                disabled={auth.action === 'signing-in'}
+                id="password"
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+              />
+              <button
+                aria-label={`${showPassword ? 'Hide' : 'Show'} password`}
+                aria-pressed={showPassword}
+                className="absolute top-1/2 right-0.5 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted transition-colors duration-200 hover:text-pine focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+                onClick={() => setShowPassword((shown) => !shown)}
+                type="button"
+              >
+                <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  {showPassword ? <path d="m3 3 18 18" /> : null}
+                </svg>
+              </button>
+            </div>
           </div>
 
           {error ? (
