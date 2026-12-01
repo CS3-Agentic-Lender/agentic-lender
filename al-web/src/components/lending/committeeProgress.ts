@@ -1,4 +1,4 @@
-import { COMMITTEE_STEPS, type CommitteeRun, type CommitteeStep, type StepStatus } from '../../services/committeeService';
+import { COMMITTEE_STEPS, type ActivityLine, type CommitteeRun, type CommitteeStep, type StepStatus } from '../../services/committeeService';
 import type { SceneAgent } from './council/councilScene';
 
 export type CommitteeTab = SceneAgent | 'memo' | 'gate';
@@ -7,6 +7,8 @@ export interface TabProgress {
   state: TabState;
   startedAt: Date | null;
   reason: string | null;
+  // The step's activity trail, only while the run goes; empty once it ends (SCHEMA.md reads a finished run from its own fields).
+  activity: ActivityLine[];
 }
 export interface LiveProgress {
   done: number;
@@ -47,7 +49,7 @@ export function runProgress(run: CommitteeRun): RunProgress {
       },
       tabs: Object.fromEntries(tabs.map((tab) => {
         const step = steps[STEP_OF_TAB[tab]];
-        return [tab, { state: STATE_OF[step.status], startedAt: step.startedAt, reason: step.failureReason }];
+        return [tab, { state: STATE_OF[step.status], startedAt: step.startedAt, reason: step.failureReason, activity: step.activity }];
       })),
     };
   }
@@ -56,7 +58,7 @@ export function runProgress(run: CommitteeRun): RunProgress {
     return {
       live: null,
       tabs: Object.fromEntries(tabs.filter((tab) => STEP_OF_TAB[tab] === run.failedStep)
-        .map((tab) => [tab, { state: 'failed', startedAt: null, reason: run.failureReason }])),
+        .map((tab) => [tab, { state: 'failed', startedAt: null, reason: run.failureReason, activity: [] }])),
     };
   }
   return { live: null, tabs: {} };

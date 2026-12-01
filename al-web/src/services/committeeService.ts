@@ -29,11 +29,15 @@ export const COMMITTEE_STEPS = [
 ] as const;
 export type CommitteeStep = (typeof COMMITTEE_STEPS)[number];
 export type StepStatus = 'queued' | 'running' | 'ok' | 'failed';
+// SCHEMA.md `steps.<step>.activity`: one line al-ai wrote at a real event while the step ran, oldest first.
+export interface ActivityLine { at: Date | null; text: string }
 export interface StepProgress {
   status: StepStatus;
   startedAt: Date | null;
   finishedAt: Date | null;
   failureReason: string | null;
+  // Empty for a step that has not started, and for a run stored before al-ai wrote the trail.
+  activity: ActivityLine[];
 }
 
 export interface CommitteeRun {
@@ -136,6 +140,18 @@ function agent(value: unknown): CommitteeAgent | null {
 
 const STEP_STATUSES: readonly unknown[] = ['queued', 'running', 'ok', 'failed'] satisfies StepStatus[];
 
+// `at` is an ISO-8601 UTC string; an unreadable one keeps the line and drops only its time.
+function activityLines(value: unknown): ActivityLine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item): ActivityLine[] => {
+    const entry = map(item);
+    const text = readString(entry.text);
+    if (text === null) return [];
+    const at = typeof entry.at === 'string' ? new Date(entry.at) : null;
+    return [{ at: at && !Number.isNaN(at.getTime()) ? at : null, text }];
+  });
+}
+
 // The claim writes every step as queued, so a step with no readable status has not started.
 function stepProgress(value: unknown): StepProgress {
   const data = map(value);
@@ -143,6 +159,7 @@ function stepProgress(value: unknown): StepProgress {
     status: STEP_STATUSES.includes(data.status) ? data.status as StepStatus : 'queued',
     startedAt: readDate(data.startedAt), finishedAt: readDate(data.finishedAt),
     failureReason: readString(data.failureReason),
+    activity: activityLines(data.activity),
   };
 }
 

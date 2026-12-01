@@ -266,15 +266,38 @@ describe('committee subscriptions', () => {
         calculations: { status: 'queued', startedAt: null, finishedAt: null },
       },
     });
-    expect(run.steps?.validate).toEqual({ status: 'ok', startedAt: new Date(1000), finishedAt: new Date(2000), failureReason: null });
+    expect(run.steps?.validate).toEqual({ status: 'ok', startedAt: new Date(1000), finishedAt: new Date(2000), failureReason: null, activity: [] });
     expect(run.steps?.valuation_model).toMatchObject({ status: 'failed', failureReason: 'The model is not loaded.' });
-    expect(run.steps?.market).toEqual({ status: 'running', startedAt: new Date(3000), finishedAt: null, failureReason: null });
+    expect(run.steps?.market).toEqual({ status: 'running', startedAt: new Date(3000), finishedAt: null, failureReason: null, activity: [] });
     expect(run.steps?.calculations.status).toBe('queued');
+  });
+
+  it('reads a step\'s activity trail in stored order, keeping a line with a bad time and dropping one with no text', () => {
+    const run = toCommitteeRun('run-1', {
+      status: 'running',
+      steps: {
+        affordability: {
+          status: 'running',
+          activity: [
+            { at: '2026-12-01T10:15:02.123Z', text: 'Calling ollama qwen3.5:9b' },
+            { at: 'not a time', text: 'ollama error: 503' },
+            { at: '2026-12-01T10:15:04.000Z' },
+            'Waiting 10 s before retrying',
+          ],
+        },
+        market: { status: 'running', activity: 'Calling gemini' },
+      },
+    });
+    expect(run.steps?.affordability.activity).toEqual([
+      { at: new Date('2026-12-01T10:15:02.123Z'), text: 'Calling ollama qwen3.5:9b' },
+      { at: null, text: 'ollama error: 503' },
+    ]);
+    expect(run.steps?.market.activity).toEqual([]);
   });
 
   it('reads a step that is missing or has an unknown status as queued, and no steps as null', () => {
     const run = toCommitteeRun('run-1', { status: 'running', steps: { validate: { status: 'done' }, market: 'running' } });
-    expect(run.steps?.validate).toEqual({ status: 'queued', startedAt: null, finishedAt: null, failureReason: null });
+    expect(run.steps?.validate).toEqual({ status: 'queued', startedAt: null, finishedAt: null, failureReason: null, activity: [] });
     expect(run.steps?.market.status).toBe('queued');
     expect(run.steps?.policy_gate.status).toBe('queued');
     expect(toCommitteeRun('run-0', { status: 'complete' }).steps).toBeNull();

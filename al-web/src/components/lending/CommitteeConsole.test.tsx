@@ -810,6 +810,48 @@ describe('committee console while the run goes', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Affordability', 'Valuation', 'Strategist', 'Market & Macro', 'Credit memo', 'Policy gate']);
   });
 
+  const line = (second: number, text: string) => ({ at: new Date(Date.UTC(2026, 10, 24, 18, 0, second)).toISOString(), text });
+  const clock = (second: number) => new Date(Date.UTC(2026, 10, 24, 18, 0, second)).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  it('shows a running agent\'s activity lines with their times, the newest one marked in progress', () => {
+    const trail = [line(5, 'Calling ollama qwen3.5:9b'), line(7, 'ollama error: 503 busy'), line(7, 'Waiting 10 s before retrying')];
+    const fake = fakeService({ status: 'ready', run: liveRun({ affordability: { ...running(5), activity: trail } }) });
+    render(consoleWith(fake.service));
+    const list = within(screen.getByRole('list', { name: 'Affordability activity' }));
+    expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      `${clock(5)}Calling ollama qwen3.5:9b`, `${clock(7)}ollama error: 503 busy`, `${clock(7)}Waiting 10 s before retrying, in progress`,
+    ]);
+    act(() => fake.pushRun({ status: 'ready', run: liveRun({ affordability: { ...running(5), activity: [...trail, line(17, 'Calling ollama qwen3.5:9b (attempt 2)')] } }) }));
+    const items = within(screen.getByRole('list', { name: 'Affordability activity' })).getAllByRole('listitem');
+    expect(items).toHaveLength(4);
+    expect(items[2].textContent).not.toContain('in progress');
+    expect(items[3].textContent).toBe(`${clock(17)}Calling ollama qwen3.5:9b (attempt 2), in progress`);
+  });
+
+  it('shows an agent\'s report as soon as its step ends, with its trail one click away, while the others still work', async () => {
+    const trail = [line(5, 'Calling ollama qwen3.5:9b'), line(8, 'Vote: Approve, rating adequate'), line(8, 'Done in 3.1 s')];
+    const run = liveRun({ affordability: { ...ok(8), activity: trail }, valuation_agent: running(5) }, { agents: { affordability: affordabilityReport } });
+    render(consoleWith(fakeService({ status: 'ready', run }).service));
+    expect(screen.getByRole('tab', { name: 'Affordability, done' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Affordability vote' })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Affordability activity' });
+    expect(list).not.toBeVisible();
+    await userEvent.setup().click(screen.getByText('Activity (3 lines)'));
+    expect(list).toBeVisible();
+    expect(list.textContent).not.toContain('in progress');
+  });
+
+  it('renders a finished run the same whether or not its steps stored a trail', () => {
+    const withTrail = liveRun(Object.fromEntries(COMMITTEE_STEPS.map((step, index) => [step, { ...ok(index + 1), activity: [line(index + 1, 'Done in 1.0 s')] }]))).steps;
+    const without = render(consoleWith(fakeService().service));
+    const html = (node: HTMLElement) => node.innerHTML.replace(/_r_\w+_/g, 'id');  // React's generated ids differ between renders
+    const expected = html(without.container);
+    without.unmount();
+    const rendered = render(consoleWith(fakeService({ status: 'ready', run: { ...sampleRun(), steps: withTrail } }).service));
+    expect(html(rendered.container)).toBe(expected);
+    expect(screen.queryByText(/Activity \(/)).not.toBeInTheDocument();
+  });
+
   it('starts the progress again when a re-run replaces the run', () => {
     const fake = fakeService();
     render(consoleWith(fake.service));
