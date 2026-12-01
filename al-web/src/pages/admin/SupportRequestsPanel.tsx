@@ -121,7 +121,7 @@ function NotesThread({ reference, resolved, nameOf }: { reference: string; resol
                   {formatDateTime(note.createdAt)}
                 </time>
               </div>
-              <p className="mt-1 leading-6 break-words whitespace-pre-line">{note.text ?? 'No text'}</p>
+              <p className="mt-1 leading-6 wrap-anywhere whitespace-pre-line">{note.text ?? 'No text'}</p>
             </li>
           ))}
         </ol>
@@ -211,12 +211,12 @@ function RequestCard({ request, nameOf, reopening, onResolve, onReopen }: Reques
           {formatDate(request.createdAt)}
         </time>
       </div>
-      <h3 className="mt-4 text-lg leading-7 font-semibold break-words">
+      <h3 className="mt-4 text-lg leading-7 font-semibold wrap-anywhere">
         <span className="mr-2 font-mono text-sm font-medium text-muted">{request.reference}</span>
         {' '}
         <span>{request.subject ?? 'No subject'}</span>
       </h3>
-      <p className="mt-2 leading-7 break-words whitespace-pre-line">
+      <p className="mt-2 leading-7 wrap-anywhere whitespace-pre-line">
         {request.message ?? <span className="text-muted">No message</span>}
       </p>
       <dl className="mt-5 grid gap-3 rounded-xl bg-oat p-4 text-sm sm:grid-cols-2">
@@ -245,7 +245,7 @@ function RequestCard({ request, nameOf, reopening, onResolve, onReopen }: Reques
       {request.status === 'closed' && request.resolution ? (
         <div className="mt-5 rounded-xl border border-line p-4 text-sm">
           <p className="text-muted">Resolution</p>
-          <p className="mt-1 leading-6 break-words whitespace-pre-line">{request.resolution}</p>
+          <p className="mt-1 leading-6 wrap-anywhere whitespace-pre-line">{request.resolution}</p>
         </div>
       ) : null}
       <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
