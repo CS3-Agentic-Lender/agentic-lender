@@ -10,19 +10,21 @@ struct ReviewForm: Equatable {
     var comment = ""
 
     private var trimmedComment: String { comment.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// The length of what is sent, counted the way al-core counts (Unicode scalars, as Python's `len`).
+    private var commentLength: Int { trimmedComment.unicodeScalars.count }
 
     /// Submit stays disabled until a star is chosen, and while the comment is too long.
     var canSubmit: Bool { rating != nil && commentError == nil }
 
     var commentError: String? {
-        trimmedComment.count > Self.maxCommentLength ? "Keep the comment to \(Self.maxCommentLength) characters" : nil
+        commentLength > Self.maxCommentLength ? "Keep the comment to \(Self.maxCommentLength) characters" : nil
     }
 
     /// "4 out of 5", or the prompt before any star is tapped.
     var ratingText: String { rating.map { "\($0) out of 5" } ?? "Tap a star to rate" }
 
     /// "64 / 500" under the comment.
-    var commentCount: String { "\(comment.count) / \(Self.maxCommentLength)" }
+    var commentCount: String { "\(commentLength) / \(Self.maxCommentLength)" }
 
     /// The JSON for `PUT /core/reviews/me`, or nil until it can be submitted. A blank comment is left out.
     func body() -> Data? {
