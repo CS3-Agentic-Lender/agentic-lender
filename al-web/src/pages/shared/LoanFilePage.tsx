@@ -348,13 +348,25 @@ function cutOffByGateway(error: unknown) {
   return error instanceof ApiError && (error.kind === 'network' || error.status === 504);
 }
 
-// A real mint waits on two chain receipts of up to 60 s each. A running log quiet for longer than this has stopped,
-// for example because al-core restarted or its last write failed. Minting again is safe: al-core's mint is idempotent.
+// A real mint waits on two chain receipts of up to 60 s each. A running log this page has seen no change in for this
+// long has stopped, for example because al-core restarted or its last write failed. Measured on the browser's own
+// clock, so a browser clock that is off does not matter. Minting again is safe: al-core's mint is idempotent.
 const MINT_LOG_STALL_MS = 5 * 60_000;
+// A running log whose last server time is this much older than the browser clock was already dead when the page
+// opened. No browser clock is an hour off, so comparing the two clocks is safe at this size.
+const MINT_LOG_ABANDONED_MS = 60 * 60_000;
 
-function mintLogStalled(log: MintLog, now: number) {
+// The stored log, with the browser time this page last saw it change.
+interface SeenMintLog { log: MintLog; seenAt: number }
+
+function sameProgress(a: MintLog, b: MintLog) {
+  return a.status === b.status && a.lines.length === b.lines.length &&
+    (a.startedAt?.getTime() ?? null) === (b.startedAt?.getTime() ?? null);
+}
+
+function mintLogStalled({ log, seenAt }: SeenMintLog, now: number) {
   const lastActivity = log.lines.at(-1)?.at ?? log.startedAt;
-  return now - (lastActivity?.getTime() ?? 0) > MINT_LOG_STALL_MS;
+  return now - seenAt >= MINT_LOG_STALL_MS || now - (lastActivity?.getTime() ?? 0) > MINT_LOG_ABANDONED_MS;
 }
 
 function shortTxHash(hash: string) {
@@ -405,7 +417,7 @@ function ReadyLoanFile({ application, review, viewer }: {
   // 'following': the request was cut off by the gateway while the log says the mint is still running.
   const [mintState, setMintState] = useState<'idle' | 'pending' | 'following' | 'confirmed' | 'failed'>('idle');
   const [mintError, setMintError] = useState<string | null>(null);
-  const [storedLog, setStoredLog] = useState<MintLog | null>(null);
+  const [storedLog, setStoredLog] = useState<SeenMintLog | null>(null);
   // The startedAt of a finished log that was on screen when Mint was clicked: that log is the last attempt's, not this one's.
   const [staleStart, setStaleStart] = useState<number | null>(null);
   const submitting = useRef(false);
@@ -413,8 +425,9 @@ function ReadyLoanFile({ application, review, viewer }: {
   const cutOff = useRef(false);
   const [now, setNow] = useState(Date.now);
   const active = useRef(true);
-  const mintLog = storedLog && (storedLog.startedAt?.getTime() ?? null) !== staleStart ? storedLog : null;
-  const logRunning = mintLog?.status === 'running' && !mintLogStalled(mintLog, now);
+  const shownLog = storedLog && (storedLog.log.startedAt?.getTime() ?? null) !== staleStart ? storedLog : null;
+  const mintLog = shownLog?.log ?? null;
+  const logRunning = shownLog?.log.status === 'running' && !mintLogStalled(shownLog, now);
   const logStalled = mintLog?.status === 'running' && !logRunning;
   const latest = useRef({ application, viewer, mintLog, logRunning });
   latest.current = { application, viewer, mintLog, logRunning };
@@ -425,7 +438,13 @@ function ReadyLoanFile({ application, review, viewer }: {
     return () => { active.current = false; };
   }, []);
 
-  useEffect(() => (watchLog ? loanFiles.watchMintLog(application.id, setStoredLog) : undefined), [loanFiles, application.id, watchLog]);
+  useEffect(() => (watchLog
+    ? loanFiles.watchMintLog(application.id, (log) => {
+      const seenAt = Date.now();
+      setStoredLog((previous) => (log === null ? null
+        : { log, seenAt: previous && sameProgress(previous.log, log) ? previous.seenAt : seenAt }));
+    })
+    : undefined), [loanFiles, application.id, watchLog]);
 
   // Re-check a running log for a stall while the page stays open, as a stalled log sends no new snapshot.
   useEffect(() => {
@@ -437,6 +456,11 @@ function ReadyLoanFile({ application, review, viewer }: {
   // After a gateway cut-off only the log can say how the mint ended. The application listener brings the note in.
   useEffect(() => {
     if (!mintLog) return;
+    // The cut-off came before this attempt's log said it failed: the log's reason replaces the connection error.
+    if (mintState === 'failed' && cutOff.current && mintLog.status === 'failed') {
+      if (mintLog.error) setMintError(mintLog.error);
+      return;
+    }
     // The cut-off came before this attempt's first log write: the error shown so far gives way to the log.
     if (mintState === 'failed' && cutOff.current && (logRunning || mintLog.status === 'done')) {
       submitting.current = true;
