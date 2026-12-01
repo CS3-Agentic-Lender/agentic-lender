@@ -51,6 +51,8 @@ describe('audit pack service', () => {
   it.each([
     [new ApiError('http', 'available once the loan note is minted', 409), 'The audit pack is available once the loan note is minted.'],
     [new ApiError('http', 'Forbidden', 403), 'You are not allowed to download this audit pack.'],
+    [new ApiError('http', 'The token is missing, expired or invalid', 401), 'Your session has expired. Sign in again.'],
+    [new ApiError('http', 'Could not reach Firebase to check the token', 503), "Couldn't reach the server. Try again."],
     [new ApiError('http', 'Not found', 404), 'You are not allowed to download this audit pack.'],
     [new ApiError('network', 'offline'), 'Could not reach the server. Check your connection and try again.'],
     [new ApiError('http', 'Server detail', 500), 'Server detail'],
