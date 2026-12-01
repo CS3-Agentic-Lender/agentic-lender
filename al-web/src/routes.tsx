@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react';
-import { Navigate, Outlet, useRoutes, type RouteObject } from 'react-router';
+import { Navigate, Outlet, useLocation, useRoutes, type RouteObject } from 'react-router';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageSkeleton } from './components/PageSkeleton';
 import { PortalHeader } from './components/PortalHeader';
 import { Skeleton } from './components/Skeleton';
@@ -167,5 +168,6 @@ export const appRoutes: RouteObject[] = [
 
 export function AppRoutes() {
   usePrefetchPages();
-  return useRoutes(appRoutes);
+  const { pathname } = useLocation();
+  return <ErrorBoundary pathname={pathname}>{useRoutes(appRoutes)}</ErrorBoundary>;
 }
