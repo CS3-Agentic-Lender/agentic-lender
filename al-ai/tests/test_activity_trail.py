@@ -135,3 +135,8 @@ def test_no_provider_body_reaches_any_trail_line_of_a_failed_step():
 def test_a_reason_without_a_status_keeps_only_its_first_words():
     assert activity.short_reason("search timed out: {'query': 'Ann Lee 92k'}") == "search timed out"
     assert activity.short_reason(None) == "no details"
+
+
+def test_a_reason_cut_inside_brackets_drops_the_open_bracket():
+    assert activity.short_reason("the ECB could not be reached (URLError: <urlopen error timed out>)") == "the ECB could not be reached"
+    assert activity.short_reason("model busy (retry later)") == "model busy (retry later)"

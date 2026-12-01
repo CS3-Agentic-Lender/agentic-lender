@@ -68,7 +68,10 @@ def short_reason(error: str | None) -> str:
     status = re.search(r"HTTP (\d{3})", error or "")
     if status:
         return f"HTTP {status.group(1)}"
-    head = (error or "no details").splitlines()[0].split(":", 1)[0].strip() or "no details"
+    head = (error or "no details").splitlines()[0].split(":", 1)[0]
+    if head.count("(") > head.count(")"):
+        head = head[: head.rfind("(")]
+    head = head.strip() or "no details"
     return head if len(head) <= 80 else head[:79] + "…"
 
 
