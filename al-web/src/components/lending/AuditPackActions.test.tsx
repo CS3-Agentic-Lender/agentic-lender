@@ -23,6 +23,9 @@ const pack: AuditPack = {
   verification,
 };
 
+// The blockchain check is never opened in these tests, so al-core is never asked for it.
+const notDeployed: AuditPackService['chainDecode'] = () => Promise.reject(new ApiError('http', 'Not Found', 404));
+
 let created: Blob[] = [];
 let names: string[] = [];
 
@@ -46,7 +49,7 @@ afterEach(() => {
 
 function renderActions(getAuditPack: AuditPackService['getAuditPack']) {
   return render(
-    <AuditPackServiceContext.Provider value={{ getAuditPack }}>
+    <AuditPackServiceContext.Provider value={{ getAuditPack, chainDecode: notDeployed, userName: () => Promise.resolve(null) }}>
       <AuditPackActions applicationId="app-funded" />
     </AuditPackServiceContext.Provider>,
   );

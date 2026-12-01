@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useAuditPackService } from '../../context/AuditPackContext';
 import { auditPackFailureMessage, type AuditPack, type AuditPackVerification } from '../../services/auditPackService';
+import { ChainDecodePanel } from './ChainDecodePanel';
 import { auditPackFileName, auditPackRows, toCsv, toPdf } from '../../utils/auditExports';
 
 interface AuditPackActionsProps {
@@ -142,6 +143,7 @@ export function AuditPackActions({ applicationId }: AuditPackActionsProps) {
           {summary.registryNote ? <p className="mt-2">{summary.registryNote}</p> : null}
         </div>
       ) : null}
+      <ChainDecodePanel applicationId={applicationId} />
     </section>
   );
 }
