@@ -18,9 +18,10 @@ interface NavItem {
 }
 
 // Each portal role's navigation, in the order the header shows it.
-const portalNav: Record<PortalRole, { label: string; items: NavItem[] }> = {
+const portalNav: Record<PortalRole, { label: string; roleName: string; items: NavItem[] }> = {
   broker: {
     label: 'Broker portal',
+    roleName: 'Broker',
     items: [
       { to: '/broker', label: 'Overview', end: true },
       { to: '/broker/clients', label: 'My clients' },
@@ -29,6 +30,7 @@ const portalNav: Record<PortalRole, { label: string; items: NavItem[] }> = {
   },
   underwriter: {
     label: 'Underwriter portal',
+    roleName: 'Underwriter',
     items: [
       { to: '/underwriter', label: 'Overview', end: true },
       { to: '/underwriter/pipeline', label: 'Pipeline' },
@@ -38,6 +40,7 @@ const portalNav: Record<PortalRole, { label: string; items: NavItem[] }> = {
   },
   admin: {
     label: 'Admin portal',
+    roleName: 'Admin',
     items: [
       { to: '/admin', label: 'Dashboard', end: true },
       { to: '/admin/staff', label: 'Staff' },
@@ -47,10 +50,20 @@ const portalNav: Record<PortalRole, { label: string; items: NavItem[] }> = {
   },
 };
 
+// "Uma Nolan" -> "UN"; an email gives its first letter.
+function initialsOf(name: string) {
+  if (name.includes('@')) {
+    return name[0].toUpperCase();
+  }
+  const words = name.split(/\s+/);
+  return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+}
+
 export function PortalHeader() {
-  const { signOut, action, role, authError } = useAuth();
+  const { signOut, action, user, role, authError } = useAuth();
   const navigate = useNavigate();
   const nav = isPortalRole(role) ? portalNav[role] : null;
+  const profileName = nav ? user?.displayName?.trim() || user?.email || null : null;
 
   const handleSignOut = async () => {
     try {
@@ -86,8 +99,24 @@ export function PortalHeader() {
             ))}
           </nav>
         ) : null}
+        {profileName ? (
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-tint text-sm font-semibold text-pine"
+            >
+              {initialsOf(profileName)}
+            </span>
+            <span className="sr-only flex-col leading-tight sm:not-sr-only sm:flex">
+              <span className="sr-only">Signed in as </span>
+              <span className="max-w-48 truncate text-sm font-semibold text-ink">{profileName}</span>
+              <span className="sr-only">, </span>
+              <span className="text-xs text-muted">{nav?.roleName}</span>
+            </span>
+          </div>
+        ) : null}
         <button
-          className="ml-auto min-h-11 cursor-pointer rounded-lg border border-pine px-4 py-2 font-semibold text-pine transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-60"
+          className={`${profileName ? '' : 'ml-auto '}min-h-11 cursor-pointer rounded-lg border border-pine px-4 py-2 font-semibold text-pine transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-60`}
           disabled={action === 'signing-out'}
           onClick={() => void handleSignOut()}
           type="button"

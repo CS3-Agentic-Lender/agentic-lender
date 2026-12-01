@@ -14,7 +14,8 @@ export type RoleResolution =
   | { role: TrustedRole; denialReason: null }
   | { role: null; denialReason: DenialReason };
 
-export type AuthUser = Pick<User, 'uid' | 'email' | 'getIdToken' | 'getIdTokenResult'>;
+export type AuthUser = Pick<User, 'uid' | 'email' | 'getIdToken' | 'getIdTokenResult'> &
+  Partial<Pick<User, 'displayName'>>;
 export type AuthStateListener = (user: AuthUser | null) => void;
 export type AuthErrorListener = (error: Error) => void;
 
