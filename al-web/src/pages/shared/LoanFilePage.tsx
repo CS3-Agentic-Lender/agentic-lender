@@ -392,7 +392,7 @@ function MintProgress({ log, running }: { log: MintLog; running: boolean }) {
                 ) : null}
                 {pending ? (
                   <span className="ml-2 inline-flex items-center gap-1.5 align-middle text-sm text-pine">
-                    <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-brass" />
+                    <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-brass-ink" />
                     <span className="sr-only">In progress</span>
                   </span>
                 ) : null}
@@ -455,7 +455,15 @@ function ReadyLoanFile({ application, review, viewer }: {
 
   // After a gateway cut-off only the log can say how the mint ended. The application listener brings the note in.
   useEffect(() => {
-    if (!mintLog) return;
+    if (!mintLog) {
+      // The listener dropped out (a refused read or an error) while following: only a retry can move the page on.
+      if (mintState === 'following') {
+        submitting.current = false;
+        setMintError('Lost track of the mint. Check the loan file, or try again.');
+        setMintState('failed');
+      }
+      return;
+    }
     // The cut-off came before this attempt's log said it failed: the log's reason replaces the connection error.
     if (mintState === 'failed' && cutOff.current && mintLog.status === 'failed') {
       if (mintLog.error) setMintError(mintLog.error);
