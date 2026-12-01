@@ -63,7 +63,6 @@ export function Conversation({ applicationId, uid, title }: ConversationProps) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const sendingNow = useRef(false);
-  const markingRead = useRef(false);
 
   useEffect(() => {
     setThread(null);
@@ -73,20 +72,15 @@ export function Conversation({ applicationId, uid, title }: ConversationProps) {
 
   const unread = thread ? unreadCount(thread, uid) : 0;
 
-  // Only this person's read position moves; nobody else's unread messages are cleared.
+  // Only this person's read position moves; nobody else's unread messages are cleared. al-core leaves a
+  // message that arrives mid-call unread and is safe to repeat, so every change in the count calls it again.
   useEffect(() => {
-    if (unread === 0 || markingRead.current) {
+    if (unread === 0) {
       return;
     }
-    markingRead.current = true;
-    service
-      .markRead(applicationId)
-      .catch(() => {
-        // The count stays as it is and the next change tries again.
-      })
-      .finally(() => {
-        markingRead.current = false;
-      });
+    service.markRead(applicationId).catch(() => {
+      // The count stays as it is and the next change tries again.
+    });
   }, [service, applicationId, unread]);
 
   async function send() {

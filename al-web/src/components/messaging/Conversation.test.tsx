@@ -69,6 +69,21 @@ describe('conversation', () => {
     expect(service.markRead).toHaveBeenCalledExactlyOnceWith('app-applied');
   });
 
+  it('marks read again for a message that arrives while the last mark-read is in flight', async () => {
+    const { service } = renderConversation();
+    let resolve!: () => void;
+    service.markRead.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const m1 = message('m1', 'alice', 'borrower', '2026-11-01T10:00:00Z');
+
+    service.push({ messages: [m1], lastReadAt: null });
+    expect(service.markRead).toHaveBeenCalledTimes(1);
+
+    service.push({ messages: [m1, message('m2', 'alice', 'borrower', '2026-11-01T10:05:00Z')], lastReadAt: null });
+    await act(async () => resolve());
+
+    expect(service.markRead).toHaveBeenCalledTimes(2);
+  });
+
   it('does not mark anything read when nothing is unread', () => {
     const { service } = renderConversation();
     service.push({ messages: [message('m1', 'broker-1', 'broker', '2026-11-01T10:00:00Z')], lastReadAt: null });
