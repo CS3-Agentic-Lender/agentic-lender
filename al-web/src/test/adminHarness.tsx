@@ -360,6 +360,10 @@ export class FakeLoanFileService implements LoanFileService {
     if (file) listener(file);
     return () => {};
   }
+
+  watchMintLog() {
+    return () => {};
+  }
 }
 
 // Answers with one committee run and no calls, and records who asked.

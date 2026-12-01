@@ -162,12 +162,26 @@ export type LoanFileError = 'forbidden' | 'unavailable';
 export type LoanFileListener = (update: LoanFileUpdate) => void;
 export type LoanFileErrorListener = (error: LoanFileError) => void;
 
+// al-core's progress record of one mint, `applications/{id}/audit/mintLog`, in the order it writes the steps.
+export const MINT_STEPS = [
+  'started', 'audit_hashed', 'audit_sent', 'audit_confirmed', 'audit_already_anchored',
+  'note_sent', 'note_confirmed', 'note_already_minted', 'funded', 'failed',
+] as const;
+export type MintStep = (typeof MINT_STEPS)[number];
+export const MINT_LOG_STATUSES = ['running', 'done', 'failed'] as const;
+export type MintLogStatus = (typeof MINT_LOG_STATUSES)[number];
+export interface MintLogLine { at: Date; step: MintStep; text: string; txHash: string | null }
+export interface MintLog { status: MintLogStatus; startedAt: Date | null; lines: MintLogLine[]; error: string | null }
+// Null while there is no readable log: not written yet, refused, or not a mint log.
+export type MintLogListener = (log: MintLog | null) => void;
+
 export interface LoanFileService {
   subscribeToLoanFile(
     applicationId: string,
     listener: LoanFileListener,
     onError: LoanFileErrorListener,
   ): () => void;
+  watchMintLog(applicationId: string, listener: MintLogListener): () => void;
 }
 
 // Money, counts and rates cannot be negative; a negative stored value is treated as unusable.
@@ -223,6 +237,27 @@ function readLoanNote(value: unknown): LoanNote | null {
   // A malformed close field must not hide the minted note: keep the note and flag the close record instead.
   const closeUnreadable = (note.closedAt != null && closedAt === null) || (note.closeTxHash != null && closeTxHash === null);
   return { tokenId, contractAddress, txHash, auditHash, network, mintedAt, closedAt, closeTxHash, closeUnreadable };
+}
+
+// A line with an unknown step, an unreadable time or no text is dropped; the rest of the log still shows.
+function readMintLogLine(value: unknown): MintLogLine[] {
+  const line = readMap(value);
+  const step = readOneOf(line.step, MINT_STEPS);
+  const text = readNonEmptyString(line.text);
+  const at = typeof line.at === 'string' ? new Date(line.at) : null;
+  if (!step || !text || !at || Number.isNaN(at.getTime())) return [];
+  return [{ at, step, text, txHash: readNonEmptyString(line.txHash) }];
+}
+
+export function toMintLog(data: DocumentData): MintLog | null {
+  const status = readOneOf(data.status, MINT_LOG_STATUSES);
+  if (!status) return null;
+  return {
+    status,
+    startedAt: readDate(data.startedAt),
+    lines: Array.isArray(data.lines) ? data.lines.flatMap(readMintLogLine) : [],
+    error: readNonEmptyString(data.error),
+  };
 }
 
 export function toLoanFileApplication(id: string, data: DocumentData): LoanFileApplication {
@@ -515,5 +550,28 @@ export const firestoreLoanFileService: LoanFileService = {
     );
 
     return stop;
+  },
+
+  // A missing document, a refused read or a broken listener all read as "no log", so the page mints as it did before it.
+  watchMintLog(applicationId, listener) {
+    if (!isDocumentId(applicationId)) {
+      listener(null);
+      return () => {};
+    }
+    let stopped = false;
+    const unsubscribe = onSnapshot(
+      doc(db, 'applications', applicationId, 'audit', 'mintLog'),
+      LISTEN_OPTIONS,
+      (snapshot) => {
+        if (stopped || snapshot.metadata.fromCache) return;
+        const data = snapshot.data();
+        listener(data ? toMintLog(data) : null);
+      },
+      () => { if (!stopped) listener(null); },
+    );
+    return () => {
+      stopped = true;
+      unsubscribe();
+    };
   },
 };

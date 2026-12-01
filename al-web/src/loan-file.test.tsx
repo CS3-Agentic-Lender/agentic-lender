@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { Timestamp } from 'firebase/firestore';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './context/AuthContext';
 import { CommitteeServiceContext } from './context/CommitteeContext';
 import type { CommitteeService } from './services/committeeService';
@@ -26,6 +26,7 @@ import {
   type ClientsService,
 } from './services/clientsService';
 import {
+  toMintLog,
   toLoanFileApplication,
   toLoanFileReview,
   type LoanFileError,
@@ -34,6 +35,8 @@ import {
   type LoanFileReview,
   type LoanFileService,
   type LoanFileUpdate,
+  type MintLog,
+  type MintLogListener,
 } from './services/loanFileService';
 import { withRiskTiers, type PipelineService } from './services/pipelineService';
 
@@ -98,6 +101,19 @@ class FakeLoanFileService implements LoanFileService {
     return () => {
       subscription.active = false;
     };
+  }
+
+  // No mint log document exists until a test pushes one: the listener stays silent, as Firestore's does for a missing doc.
+  private readonly mintLogListeners = new Set<MintLogListener>();
+
+  watchMintLog(_applicationId: string, listener: MintLogListener) {
+    this.mintLogListeners.add(listener);
+    return () => { this.mintLogListeners.delete(listener); };
+  }
+
+  pushMintLog(log: MintLog | null) {
+    if (this.mintLogListeners.size === 0) throw new Error('Nothing is watching the mint log');
+    this.mintLogListeners.forEach((listener) => listener(log));
   }
 
   push(update: LoanFileUpdate) {
@@ -276,6 +292,13 @@ describe('loan file minting', () => {
     network: 'localhost', mintedAt: Timestamp.fromDate(new Date('2026-10-01T12:00:00Z')),
   };
   const approval: DecisionResult = { id: 'LN-1001', status: 'Underwriter Approved', decision: { outcome: 'approved' } };
+  // The mint logs below start at 10:00:00, so a running one is live at 10:00:30.
+  const logNow = new Date('2026-12-01T10:00:30Z');
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(logNow);
+  });
+  afterEach(() => { vi.useRealTimers(); });
 
   function setup(status = 'AI Deliberated', role: 'underwriter' | 'broker' = 'underwriter') {
     const loanFiles = new FakeLoanFileService({ 'LN-1001': loanFile('LN-1001', { ...seededApplication, status }) });
@@ -382,6 +405,189 @@ describe('loan file minting', () => {
     act(() => { fireEvent.click(button); fireEvent.click(button); });
     expect(mint).toHaveBeenCalledExactlyOnceWith('LN-1001');
     expect(button).toBeDisabled();
+    await finishMint();
+  });
+
+  const auditTx = `0x${'ab'.repeat(32)}`;
+  // Stored the way al-core writes it, then read through the same parser the Firestore listener uses.
+  function mintLog(status: string, lines: unknown[], error?: string) {
+    return toMintLog({ status, startedAt: Timestamp.fromDate(new Date('2026-12-01T10:00:00Z')), lines, ...(error ? { error } : {}) });
+  }
+  const startedLine = { at: '2026-12-01T10:00:01Z', step: 'started', text: 'Mint started' };
+  const sentLine = { at: '2026-12-01T10:00:03Z', step: 'audit_sent', text: 'Audit hash sent', txHash: auditTx };
+
+  it('replaces the spinner with the live log lines, skipping unreadable ones', async () => {
+    const { loanFiles, finishMint } = setup('Underwriter Approved');
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    expect(screen.getByText('Minting…')).toBeInTheDocument();
+    act(() => loanFiles.pushMintLog(mintLog('running', [
+      startedLine, { at: 'not a date', step: 'audit_hashed', text: 'Bad time' },
+      { at: '2026-12-01T10:00:02Z', step: 'teleported', text: 'Unknown step' }, 'junk', sentLine,
+    ])));
+    expect(screen.queryByText('Minting…')).not.toBeInTheDocument();
+    const lines = within(screen.getByRole('log', { name: 'Mint progress' })).getAllByRole('listitem');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      expect.stringContaining('Mint started'),
+      expect.stringContaining('Audit hash sent'),
+    ]);
+    expect(within(lines[1]).getByTitle(auditTx)).toHaveTextContent('0xababab…ababab');
+    expect(within(lines[1]).getByText('In progress')).toBeInTheDocument();
+    expect(within(lines[0]).queryByText('In progress')).not.toBeInTheDocument();
+    await finishMint();
+  });
+
+  it('follows the log instead of failing when the gateway cuts off a running mint', async () => {
+    const { loanFiles, mint, push } = setup('Underwriter Approved');
+    let reject!: (error: unknown) => void;
+    mint.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    await act(async () => reject(new ApiError('http', 'Gateway Timeout', 504)));
+    expect(screen.getByText('Still minting, following the log')).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mint loan note' })).toBeDisabled();
+    act(() => loanFiles.pushMintLog(mintLog('done', [startedLine, { at: '2026-12-01T10:01:30Z', step: 'funded', text: 'Token 27 minted' }])));
+    expect(screen.getByText('Loan note minted. Waiting for the loan file to update…')).toBeInTheDocument();
+    await push({ status: 'Funded', loanNote: storedNote });
+    expect(screen.getByRole('region', { name: 'Loan note' })).toHaveTextContent('27');
+    expect(mint).toHaveBeenCalledOnce();
+  });
+
+  it('shows the log error when a followed mint fails, and offers a retry', async () => {
+    const { loanFiles, mint } = setup('Underwriter Approved');
+    mint.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    const button = await screen.findByRole('button', { name: 'Mint loan note' });
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    // A refreshed page with a mint already running shows its log and offers no second mint.
+    expect(screen.getByRole('log', { name: 'Mint progress' })).toHaveTextContent('Mint started');
+    expect(button).toBeDisabled();
+    act(() => loanFiles.pushMintLog(null));
+    fireEvent.click(screen.getByRole('button', { name: 'Mint loan note' }));
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(await screen.findByText('Still minting, following the log')).toBeInTheDocument();
+    act(() => loanFiles.pushMintLog(mintLog('failed', [startedLine, { at: '2026-12-01T10:00:09Z', step: 'failed', text: 'Mint failed' }], 'The chain ran out of gas.')));
+    expect(screen.getByRole('alert')).toHaveTextContent('The chain ran out of gas.');
+    expect(screen.getByRole('button', { name: 'Retry mint' })).toBeEnabled();
+  });
+
+  it('does not repeat the log\'s error line in the alert', async () => {
+    const { loanFiles, mint } = setup('Underwriter Approved');
+    mint.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(await screen.findByText('Still minting, following the log')).toBeInTheDocument();
+    const reason = "The application has no term in whole years, so a loan note can't be minted";
+    act(() => loanFiles.pushMintLog(mintLog('failed', [startedLine, { at: '2026-12-01T10:00:09Z', step: 'failed', text: reason }], reason)));
+    expect(screen.getByRole('log', { name: 'Mint progress' })).toHaveTextContent(reason);
+    expect(screen.getByRole('alert')).toHaveTextContent('The mint stopped. The reason is in the log above.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent(reason);
+  });
+
+  it('shows a 504 as a failure when no mint log exists, as before', async () => {
+    const { mint } = setup('Underwriter Approved');
+    mint.mockRejectedValueOnce(new ApiError('http', 'Gateway Timeout', 504));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gateway Timeout');
+    expect(screen.queryByRole('log')).not.toBeInTheDocument();
+    expect(screen.queryByText('Still minting, following the log')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry mint' })).toBeEnabled();
+  });
+
+  it('offers a retry once the page has seen a running log stay quiet for five minutes, without a new snapshot', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    // A browser clock 10 minutes slow: the log's own times never look five minutes old.
+    vi.setSystemTime(new Date(logNow.getTime() - 10 * 60_000));
+    const { loanFiles, mint, finishMint } = setup('Underwriter Approved');
+    const button = await screen.findByRole('button', { name: 'Mint loan note' });
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(button).toBeDisabled();
+    act(() => { vi.advanceTimersByTime(4 * 60_000); });
+    expect(screen.getByRole('button', { name: 'Mint loan note' })).toBeDisabled();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    const retry = screen.getByRole('button', { name: 'Retry mint' });
+    expect(retry).toBeEnabled();
+    expect(screen.getByText('The last mint stopped responding. Minting again is safe.')).toBeInTheDocument();
+    expect(within(screen.getByRole('log', { name: 'Mint progress' })).queryByText('In progress')).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(mint).toHaveBeenCalledExactlyOnceWith('LN-1001');
+    expect(screen.getByText('Minting…')).toBeInTheDocument();
+    expect(screen.queryByText(/stopped responding/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('log')).not.toBeInTheDocument();
+    await finishMint();
+  });
+
+  it('keeps a mint that is getting lines running on a browser clock 10 minutes fast', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date(logNow.getTime() + 10 * 60_000));
+    const { loanFiles } = setup('Underwriter Approved');
+    await screen.findByRole('button', { name: 'Mint loan note' });
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(screen.getByRole('button', { name: 'Mint loan note' })).toBeDisabled();
+    act(() => { vi.advanceTimersByTime(4 * 60_000); });
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine, sentLine])));
+    act(() => { vi.advanceTimersByTime(4 * 60_000); });
+    expect(screen.getByRole('button', { name: 'Mint loan note' })).toBeDisabled();
+    expect(screen.queryByText(/stopped responding/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('log', { name: 'Mint progress' })).getByText('In progress')).toBeInTheDocument();
+  });
+
+  it('offers a retry on a refreshed page whose running log is six hours old', async () => {
+    vi.setSystemTime(new Date('2026-12-01T16:00:00Z'));
+    const { loanFiles } = setup('Underwriter Approved');
+    await screen.findByRole('button', { name: 'Mint loan note' });
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(screen.getByRole('button', { name: 'Retry mint' })).toBeEnabled();
+    expect(screen.getByText('The last mint stopped responding. Minting again is safe.')).toBeInTheDocument();
+  });
+
+  it('counts a 504 that arrives after the log says done as a success', async () => {
+    const { loanFiles, mint } = setup('Underwriter Approved');
+    let reject!: (error: unknown) => void;
+    mint.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    act(() => loanFiles.pushMintLog(mintLog('done', [startedLine, { at: '2026-12-01T10:00:20Z', step: 'funded', text: 'Token 27 minted' }])));
+    await act(async () => reject(new ApiError('http', 'Gateway Timeout', 504)));
+    expect(screen.getByText('Loan note minted. Waiting for the loan file to update…')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /mint/i })).not.toBeInTheDocument();
+  });
+
+  it('replaces a dropped-connection error with the log once this attempt\'s running log arrives', async () => {
+    const { loanFiles, mint } = setup('Underwriter Approved');
+    mint.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.');
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Still minting, following the log')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mint loan note' })).toBeDisabled();
+    act(() => loanFiles.pushMintLog(mintLog('done', [startedLine, { at: '2026-12-01T10:00:20Z', step: 'funded', text: 'Token 27 minted' }])));
+    expect(screen.getByText('Loan note minted. Waiting for the loan file to update…')).toBeInTheDocument();
+    expect(mint).toHaveBeenCalledOnce();
+  });
+
+  it('replaces a dropped-connection error with the log\'s reason once this attempt\'s log says failed', async () => {
+    const { loanFiles, mint, finishMint } = setup('Underwriter Approved');
+    mint.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.');
+    act(() => loanFiles.pushMintLog(mintLog('failed', [startedLine], 'The chain ran out of gas.')));
+    expect(screen.getByRole('alert')).toHaveTextContent('The chain ran out of gas.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry mint' }));
+    expect(mint).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Minting…')).toBeInTheDocument();
+    await finishMint();
+  });
+
+  it('does not show the previous attempt\'s finished log when minting again', async () => {
+    const { loanFiles, finishMint } = setup('Underwriter Approved');
+    const button = await screen.findByRole('button', { name: 'Mint loan note' });
+    act(() => loanFiles.pushMintLog(mintLog('failed', [startedLine], 'Old failure')));
+    expect(screen.queryByRole('log')).not.toBeInTheDocument();
+    fireEvent.click(button);
+    expect(screen.getByText('Minting…')).toBeInTheDocument();
+    expect(screen.queryByRole('log')).not.toBeInTheDocument();
     await finishMint();
   });
 
