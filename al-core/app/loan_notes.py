@@ -76,6 +76,14 @@ ABI = [
             {"name": "loanType", "type": "uint8", "indexed": False},
         ],
     },
+    {  # ERC-721's own, emitted by every mint: read only to decode a mint's receipt
+        "type": "event", "name": "Transfer", "anonymous": False,
+        "inputs": [
+            {"name": "from", "type": "address", "indexed": True},
+            {"name": "to", "type": "address", "indexed": True},
+            {"name": "tokenId", "type": "uint256", "indexed": True},
+        ],
+    },
 ]
 
 
@@ -108,6 +116,24 @@ class Closed:
 
 
 STATUS_CLOSED = 2  # the contract's Status enum: None 0, Active 1, Closed 2
+STATUS_NAMES = {0: "none", 1: "active", 2: "closed"}
+
+
+@dataclass(frozen=True)
+class OnChainNote:
+    """A note as the contract's noteOf returns it now, field by field."""
+    token_id: int
+    application_ref: str  # 0x-hex
+    borrower_ref: str  # 0x-hex
+    principal_cents: int
+    apr_bps: int
+    term_months: int
+    loan_type: int  # the LoanType enum: 0 mortgage, 1 heloc
+    loan_type_name: str
+    status: int  # the Status enum: 1 active, 2 closed
+    status_name: str
+    minted_at: int  # seconds since 1970, the mint block's time
+    closed_at: int  # 0 until it is closed
 
 
 def borrower_ref(uid: str, salt: str) -> str:
@@ -211,6 +237,21 @@ class LoanNotes:
         return Closed(
             token_id, "0x" + tx_hash.hex().removeprefix("0x"), self._closed_at(self._note(token_id)), self.address,
             already_closed=False, network=self.network,
+        )
+
+    def read_note(self, application_id: str) -> OnChainNote | None:
+        """The application's note read live from the contract (tokenOfApplication, then noteOf), or None if it has none."""
+        token_id = self._token_of(bytes.fromhex(application_ref(application_id)))
+        if not token_id:
+            return None
+        note = self._note(token_id)
+        loan_names = {code: name for name, code in LOAN_TYPES.items()}
+        return OnChainNote(
+            token_id=token_id, application_ref="0x" + bytes(note[0]).hex(), borrower_ref="0x" + bytes(note[1]).hex(),
+            principal_cents=int(note[2]), apr_bps=int(note[3]), term_months=int(note[4]),
+            loan_type=int(note[5]), loan_type_name=loan_names.get(int(note[5]), "unknown"),
+            status=int(note[6]), status_name=STATUS_NAMES.get(int(note[6]), "unknown"),
+            minted_at=int(note[7]), closed_at=int(note[8]),
         )
 
     def _note(self, token_id: int):

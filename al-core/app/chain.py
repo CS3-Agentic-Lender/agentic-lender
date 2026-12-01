@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from web3 import Web3
-from web3.exceptions import ContractLogicError, Web3Exception
+from web3.exceptions import ContractLogicError, TransactionNotFound, Web3Exception
 from web3.middleware import ExtraDataToPOAMiddleware
 
 from app.audit import application_ref
@@ -103,6 +103,103 @@ class ChainError(Exception):
 
 class NotConfigured(ChainError):
     """A setting the registry needs is missing."""
+
+
+# ---- reading a transaction back: what was called, with what, and what it emitted --------------------------------------
+
+
+@dataclass(frozen=True)
+class DecodedValue:
+    name: str
+    type: str  # the Solidity type, such as bytes32 or uint16
+    value: str | int  # bytes as 0x-hex, numbers as numbers, addresses checksummed
+    raw: str  # the 32-byte word it was read from: the call data's argument slot, an event topic or a data word
+
+
+@dataclass(frozen=True)
+class DecodedEvent:
+    name: str | None  # None for a log this contract's ABI here does not describe
+    address: str
+    log_index: int
+    args: list[DecodedValue]
+    topics: list[str]
+    data: str
+
+
+@dataclass(frozen=True)
+class DecodedTransaction:
+    tx_hash: str
+    contract_address: str  # the `to` of the transaction, which is the contract it called
+    from_address: str
+    function: str  # its signature, such as store(bytes32,bytes32)
+    selector: str  # the first four bytes of the input, which name the function
+    args: list[DecodedValue]
+    input: str  # the whole call data, as sent
+    block_number: int
+    block_timestamp: int  # seconds since 1970, the block's own time
+    status: int  # 1 when it succeeded
+    gas_used: int
+    events: list[DecodedEvent]
+
+
+def _hex(value) -> str:
+    return "0x" + bytes(value).hex()
+
+
+def _plain(value):
+    return _hex(value) if isinstance(value, (bytes, bytearray)) else value
+
+
+def _words(blob: bytes) -> list[str]:
+    return [_hex(blob[i:i + 32]) for i in range(0, len(blob), 32)]
+
+
+def _decode_log(contract, log) -> DecodedEvent:
+    topics = [_hex(topic) for topic in log["topics"]]
+    data = bytes(log["data"])
+    known = {getattr(contract.events, item["name"])().topic: item for item in contract.abi if item["type"] == "event"}
+    item = known.get(topics[0]) if topics else None
+    args = []
+    if item is not None:
+        decoded = getattr(contract.events, item["name"])().process_log(log)["args"]
+        indexed, words = iter(topics[1:]), iter(_words(data))  # every argument here is a static type: one word each
+        for field in item["inputs"]:
+            raw = next(indexed) if field["indexed"] else next(words)
+            args.append(DecodedValue(field["name"], field["type"], _plain(decoded[field["name"]]), raw))
+    return DecodedEvent(item["name"] if item else None, log["address"], log["logIndex"], args, topics, _hex(data))
+
+
+def decode_transaction(w3: Web3, contract, tx_hash: str) -> DecodedTransaction:
+    """A transaction sent to `contract`, read from the chain and decoded with its ABI: the call, its arguments, its block and
+    the events the contract emitted. Nothing comes from Firestore. A hash this chain does not know, or a transaction sent to
+    another address, is a ChainError."""
+    try:
+        tx = w3.eth.get_transaction(tx_hash)
+        receipt = w3.eth.get_transaction_receipt(tx_hash)
+        block = w3.eth.get_block(receipt["blockNumber"])
+    except TransactionNotFound:
+        raise ChainError(f"the transaction {tx_hash} is not on this chain") from None
+    except (Web3Exception, OSError) as exc:
+        raise ChainError(f"the chain could not be read: {type(exc).__name__}") from None
+    if Web3.to_checksum_address(tx["to"] or "0x" + "00" * 20) != contract.address:
+        raise ChainError(f"the transaction {tx_hash} was not sent to the contract at {contract.address}")
+    data = bytes(tx["input"])
+    try:
+        function, decoded = contract.decode_function_input(data)
+    except (ValueError, Web3Exception):
+        raise ChainError(f"the transaction {tx_hash} calls a function this ABI does not describe") from None
+    words = _words(data[4:])  # every argument here is a static type, so argument i is word i
+    args = [
+        DecodedValue(field["name"], field["type"], _plain(decoded[field["name"]]), words[i])
+        for i, field in enumerate(function.abi["inputs"])
+    ]
+    events = [_decode_log(contract, log) for log in receipt["logs"] if log["address"] == contract.address]
+    return DecodedTransaction(
+        tx_hash=_hex(receipt["transactionHash"]), contract_address=contract.address, from_address=tx["from"],
+        function=function.abi_element_identifier, selector=_hex(data[:4]), args=args, input=_hex(data),
+        block_number=receipt["blockNumber"], block_timestamp=block["timestamp"], status=receipt["status"],
+        gas_used=receipt["gasUsed"], events=events,
+    )
 
 
 @dataclass(frozen=True)
