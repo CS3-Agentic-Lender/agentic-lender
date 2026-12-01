@@ -1,8 +1,9 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './context/AuthContext';
+import { CLIENTS_LOAD_TIMEOUT_MS } from './context/BrokerClientsContext';
 import { PipelineServiceContext } from './context/PipelineContext';
 import { AppRoutes, preloadPages } from './routes';
 import { toApplicationSummary } from './services/clientsService';
@@ -735,5 +736,58 @@ describe('underwriter pipeline queue', () => {
     await userEvent.setup().click(await screen.findByRole('link', { name: 'Pipeline' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pipeline queue' })).toBeInTheDocument();
+  });
+});
+
+describe('pipeline loading timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The timer starts in the effect that subscribes, so wait for the subscription before moving the clock.
+  async function renderAndWaitForSubscription(pipeline: FakePipelineService) {
+    renderQueue(pipeline);
+    await screen.findByRole('heading', { name: 'Loading the pipeline' });
+    await waitFor(() => expect(pipeline.subscriptions).toHaveLength(1));
+  }
+
+  it('shows the error state when Firestore does not answer in time', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderAndWaitForSubscription(new FakePipelineService());
+
+    await act(async () => {
+      vi.advanceTimersByTime(CLIENTS_LOAD_TIMEOUT_MS - 1000);
+    });
+    expect(screen.getByRole('heading', { name: 'Loading the pipeline' })).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole('heading', { name: 'The pipeline could not be loaded' })).toBeInTheDocument();
+  });
+
+  it('replaces the error with the queue when a late answer arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pipeline = new FakePipelineService();
+    await renderAndWaitForSubscription(pipeline);
+
+    await act(async () => {
+      vi.advanceTimersByTime(CLIENTS_LOAD_TIMEOUT_MS);
+    });
+    expect(screen.getByRole('heading', { name: 'The pipeline could not be loaded' })).toBeInTheDocument();
+
+    act(() => pipeline.push(seededQueue));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  it('does not time out once the queue has answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderQueue(new FakePipelineService(seededQueue));
+    await screen.findByRole('table');
+
+    await act(async () => {
+      vi.advanceTimersByTime(CLIENTS_LOAD_TIMEOUT_MS * 2);
+    });
+    expect(screen.queryByRole('heading', { name: 'The pipeline could not be loaded' })).not.toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import {
   type LoanFileService,
 } from '../services/loanFileService';
 import { useAuth } from './AuthContext';
+import { CLIENTS_LOAD_TIMEOUT_MS } from './BrokerClientsContext';
 
 export type LoanFileState =
   | { status: 'loading' }
@@ -39,9 +40,18 @@ export function useLoanFile(applicationId: string | undefined): LoanFileState {
       return;
     }
 
-    return service.subscribeToLoanFile(
+    // With Firestore unreachable neither an answer nor an error arrives; a late answer still replaces the error.
+    let answered = false;
+    const timeout = setTimeout(() => {
+      if (!answered) {
+        setCurrent({ key, state: { status: 'error' } });
+      }
+    }, CLIENTS_LOAD_TIMEOUT_MS);
+
+    const unsubscribe = service.subscribeToLoanFile(
       applicationId,
       (update) => {
+        answered = true;
         // The rules already refuse another broker's application; this keeps the page honest if
         // a document is ever readable without being this broker's.
         if (update.status === 'ready' && role === 'broker' && update.application.brokerId !== uid) {
@@ -51,8 +61,16 @@ export function useLoanFile(applicationId: string | undefined): LoanFileState {
 
         setCurrent({ key, state: update });
       },
-      (error) => setCurrent({ key, state: { status: error === 'forbidden' ? 'forbidden' : 'error' } }),
+      (error) => {
+        answered = true;
+        setCurrent({ key, state: { status: error === 'forbidden' ? 'forbidden' : 'error' } });
+      },
     );
+
+    return () => {
+      clearTimeout(timeout);
+      unsubscribe();
+    };
   }, [service, key, uid, role, applicationId]);
 
   // A result for a previous application or user is never shown under the new one, not even for

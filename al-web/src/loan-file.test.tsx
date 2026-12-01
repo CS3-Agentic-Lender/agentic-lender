@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from './context/AuthContext';
 import { CommitteeServiceContext } from './context/CommitteeContext';
 import type { CommitteeService } from './services/committeeService';
-import { ClientsServiceContext } from './context/BrokerClientsContext';
+import { CLIENTS_LOAD_TIMEOUT_MS, ClientsServiceContext } from './context/BrokerClientsContext';
 import { LoanFileServiceContext } from './context/LoanFileContext';
 import { DecisionServiceContext } from './context/DecisionContext';
 import { SettlementServiceContext } from './context/SettlementContext';
@@ -1183,5 +1183,58 @@ describe('pipeline queue to loan file', () => {
       'href',
       '/underwriter/applications/LN%201%232',
     );
+  });
+});
+
+describe('loan file loading timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The timer starts in the effect that subscribes, so wait for the subscription before moving the clock.
+  async function renderAndWaitForSubscription(loanFiles: FakeLoanFileService) {
+    renderUnderwriterFile(loanFiles);
+    await screen.findByRole('heading', { name: 'Loading the loan file' });
+    await loanFiles.subscribed();
+  }
+
+  it('shows the error state when Firestore does not answer in time', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await renderAndWaitForSubscription(new FakeLoanFileService());
+
+    await act(async () => {
+      vi.advanceTimersByTime(CLIENTS_LOAD_TIMEOUT_MS - 1000);
+    });
+    expect(screen.getByRole('heading', { name: 'Loading the loan file' })).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByRole('heading', { name: 'The loan file could not be loaded' })).toBeInTheDocument();
+  });
+
+  it('replaces the error with the file when a late answer arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const loanFiles = new FakeLoanFileService();
+    await renderAndWaitForSubscription(loanFiles);
+
+    await act(async () => {
+      vi.advanceTimersByTime(CLIENTS_LOAD_TIMEOUT_MS);
+    });
+    expect(screen.getByRole('heading', { name: 'The loan file could not be loaded' })).toBeInTheDocument();
+
+    act(() => loanFiles.push(loanFile()));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alice Byrne' })).toBeInTheDocument();
+  });
+
+  it('does not time out once the file has answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderUnderwriterFile(new FakeLoanFileService({ 'LN-1001': loanFile() }));
+    await screen.findByRole('heading', { level: 1, name: 'Alice Byrne' });
+
+    await act(async () => {
+      vi.advanceTimersByTime(CLIENTS_LOAD_TIMEOUT_MS * 2);
+    });
+    expect(screen.queryByRole('heading', { name: 'The loan file could not be loaded' })).not.toBeInTheDocument();
   });
 });
