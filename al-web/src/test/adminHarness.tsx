@@ -96,13 +96,18 @@ export function authUser(uid: string): AuthUser {
 // and `emit` or `fail` reach every subscriber still listening.
 export class FakeLive<T> {
   private readonly listeners = new Set<{ listener: LiveListener<T>; onError: LiveErrorListener }>();
+  // Like a Firestore listener that cannot read, a failed list also fails a subscriber that arrives after fail(),
+  // so a test does not depend on the component subscribing before it calls fail().
+  private error: LiveError | null = null;
 
   constructor(public items: T[] | null = []) {}
 
   subscribe = (listener: LiveListener<T>, onError: LiveErrorListener) => {
     const entry = { listener, onError };
     this.listeners.add(entry);
-    if (this.items !== null) {
+    if (this.error !== null) {
+      onError(this.error);
+    } else if (this.items !== null) {
       listener(this.items);
     }
     return () => {
@@ -112,10 +117,12 @@ export class FakeLive<T> {
 
   emit(items: T[]) {
     this.items = items;
+    this.error = null;
     this.listeners.forEach(({ listener }) => listener(items));
   }
 
   fail(error: LiveError) {
+    this.error = error;
     this.listeners.forEach(({ onError }) => onError(error));
   }
 
