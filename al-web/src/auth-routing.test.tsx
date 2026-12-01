@@ -402,6 +402,30 @@ describe('login', () => {
     expect(auth.signInCalls).toEqual([]);
   });
 
+  it('returns a signed-out deep link to the requested page after sign-in', async () => {
+    const admin = { ...underwriterUser, uid: 'admin1', email: 'admin@test.com' };
+    const auth = new FakeAuthService({ resolution: { role: 'admin', denialReason: null }, signInUser: admin });
+    renderAt('/admin/staff', auth);
+    auth.restore(null);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Email address'), admin.email);
+    await user.type(screen.getByLabelText('Password'), TEST_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Staff' })).toBeInTheDocument();
+  });
+
+  it('sends a role that may not open the requested page to its own portal home after sign-in', async () => {
+    const auth = new FakeAuthService({ resolution: { role: 'broker', denialReason: null }, signInUser: brokerUser });
+    renderAt('/admin/staff', auth);
+    auth.restore(null);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Email address'), 'broker@example.test');
+    await user.type(screen.getByLabelText('Password'), TEST_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { name: 'Broker portal' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Not allowed' })).not.toBeInTheDocument();
+  });
+
   it('shows a safe invalid-credentials error beside the form', async () => {
     const auth = new FakeAuthService({ signInError: { code: 'auth/invalid-credential' } });
     renderAt('/login', auth);
