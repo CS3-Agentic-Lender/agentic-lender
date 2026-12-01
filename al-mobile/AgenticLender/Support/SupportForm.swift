@@ -44,18 +44,21 @@ struct SupportForm: Equatable {
     private var trimmedSubject: String { subject.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedMessage: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// A text's length counted the way al-core counts (Unicode scalars, as Python's `len`).
+    private static func length(_ text: String) -> Int { text.unicodeScalars.count }
+
     /// Each field's problem, in the words Figma 20a shows under it. Empty when the form can be sent.
     var errors: [Field: String] {
         var errors: [Field: String] = [:]
         if category == nil { errors[.category] = "Choose a category" }
         if trimmedSubject.isEmpty {
             errors[.subject] = "Add a subject"
-        } else if trimmedSubject.count > Self.maxSubjectLength {
+        } else if Self.length(trimmedSubject) > Self.maxSubjectLength {
             errors[.subject] = "Keep the subject to \(Self.maxSubjectLength) characters"
         }
         if trimmedMessage.isEmpty {
             errors[.message] = "Tell us what's happening"
-        } else if trimmedMessage.count > Self.maxMessageLength {
+        } else if Self.length(trimmedMessage) > Self.maxMessageLength {
             errors[.message] = "Keep the message to \(Self.maxMessageLength.formatted()) characters"
         }
         return errors
@@ -63,7 +66,7 @@ struct SupportForm: Equatable {
 
     /// "74 / 1,000" under the message.
     var messageCount: String {
-        "\(message.count.formatted()) / \(Self.maxMessageLength.formatted())"
+        "\(Self.length(trimmedMessage).formatted()) / \(Self.maxMessageLength.formatted())"
     }
 
     /// The JSON for `POST /core/support-requests`, or nil while the form has errors. `application_id`
