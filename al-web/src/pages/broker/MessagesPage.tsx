@@ -18,8 +18,8 @@ export function MessagesPage() {
     () => clients.flatMap((client) => client.applications.map((application) => application.id)).sort(),
     [clients],
   );
-  const { threads } = useThreads(applicationIds, uid);
-  const rows = sortThreads(inboxThreads(clients, threads, uid ?? ''));
+  const { threads, failed } = useThreads(applicationIds, uid);
+  const rows = sortThreads(inboxThreads(clients, threads, failed, uid ?? ''));
   const [selected, setSelected] = useState<string | null>(null);
   const open = rows.find((row) => row.applicationId === selected) ?? null;
 
@@ -77,7 +77,9 @@ export function MessagesPage() {
                     </span>
                     <span className="mt-1 block font-mono text-xs text-muted">{row.applicationId}</span>
                     <span className="mt-1 block truncate text-sm text-muted">
-                      {!row.loaded ? (
+                      {row.status === 'failed' ? (
+                        <span className="text-error">Couldn't load this conversation</span>
+                      ) : row.status === 'loading' ? (
                         <>
                           <Skeleton className="mt-0.5 h-3.5 w-3/4" />
                           <span className="sr-only">Loading…</span>
