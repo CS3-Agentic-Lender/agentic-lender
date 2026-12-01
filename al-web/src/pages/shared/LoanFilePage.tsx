@@ -513,7 +513,11 @@ function ReadyLoanFile({ application, review, viewer }: {
             </p>
           ) : null}
           {mintError ? (
-            <p className="mt-4 rounded-lg bg-danger-soft p-3 text-error" role="alert">{mintError}</p>
+            <p className="mt-4 rounded-lg bg-danger-soft p-3 text-error" role="alert">
+              {showLog && mintLog.lines.some((line) => line.text === mintError)
+                ? 'The mint stopped. The reason is in the log above.'
+                : mintError}
+            </p>
           ) : null}
           {canMint && mintState !== 'confirmed' ? (
             <button

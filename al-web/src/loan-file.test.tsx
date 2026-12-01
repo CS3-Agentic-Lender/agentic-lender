@@ -463,6 +463,19 @@ describe('loan file minting', () => {
     expect(screen.getByRole('button', { name: 'Retry mint' })).toBeEnabled();
   });
 
+  it('does not repeat the log\'s error line in the alert', async () => {
+    const { loanFiles, mint } = setup('Underwriter Approved');
+    mint.mockRejectedValueOnce(new ApiError('network', 'offline'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mint loan note' }));
+    act(() => loanFiles.pushMintLog(mintLog('running', [startedLine])));
+    expect(await screen.findByText('Still minting, following the log')).toBeInTheDocument();
+    const reason = "The application has no term in whole years, so a loan note can't be minted";
+    act(() => loanFiles.pushMintLog(mintLog('failed', [startedLine, { at: '2026-12-01T10:00:09Z', step: 'failed', text: reason }], reason)));
+    expect(screen.getByRole('log', { name: 'Mint progress' })).toHaveTextContent(reason);
+    expect(screen.getByRole('alert')).toHaveTextContent('The mint stopped. The reason is in the log above.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent(reason);
+  });
+
   it('shows a 504 as a failure when no mint log exists, as before', async () => {
     const { mint } = setup('Underwriter Approved');
     mint.mockRejectedValueOnce(new ApiError('http', 'Gateway Timeout', 504));
