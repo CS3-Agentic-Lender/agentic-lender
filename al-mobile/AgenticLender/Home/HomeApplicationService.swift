@@ -58,6 +58,12 @@ final class HomeApplicationCardModel {
     private let service: HomeApplicationService
     private var listener: LiveListener?
 
+    /// The application on the card once it's submitted. Nil for a Draft, which has no message thread.
+    var submittedApplicationID: String? {
+        guard case .application(let application) = state, application.status != .draft else { return nil }
+        return application.id
+    }
+
     init(service: HomeApplicationService) {
         self.service = service
     }

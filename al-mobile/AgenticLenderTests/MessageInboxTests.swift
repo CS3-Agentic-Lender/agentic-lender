@@ -10,8 +10,14 @@ private final class FakeMessageService: MessageService {
     private(set) var stopped = 0
     private var onChange: ((Result<[Message], MessageError>) -> Void)?
 
+    /// When set, finding the application waits here until the test opens it.
+    var applicationGate: CallGate?
+
     func currentApplicationID() async throws -> String? {
-        try application.get()
+        // Read before waiting: the answer is what Firestore held when it was asked.
+        let answer = application
+        if let applicationGate { await applicationGate.pass() }
+        return try answer.get()
     }
 
     func listen(to applicationID: String, onChange: @escaping (Result<[Message], MessageError>) -> Void) -> MessageListener {
@@ -78,6 +84,53 @@ final class MessageInboxTests: XCTestCase {
         XCTAssertEqual(inbox.state, .noApplication)
         XCTAssertEqual(service.listenedTo, [])
         XCTAssertEqual(inbox.unreadCount, 0)
+    }
+
+    // MARK: - The first application is submitted after the tabs opened
+
+    func testSubmittingTheFirstApplicationStartsListeningAndShowsTheBadge() async {
+        let service = FakeMessageService()
+        service.application = .success(nil)
+        let inbox = MessageInbox(service: service)
+        await inbox.start()
+
+        service.application = .success("app1")
+        await inbox.applicationSubmitted()
+        service.push(.success([reply]))
+
+        XCTAssertEqual(service.listenedTo, ["app1"])
+        XCTAssertEqual(MainTabs.messagesBadge(unread: inbox.unreadCount), 1)
+
+        await inbox.markThreadRead()
+        XCTAssertEqual(MainTabs.messagesBadge(unread: inbox.unreadCount), 0)
+    }
+
+    func testAnApplicationSubmittedDuringALookupIsFoundByAnotherLookup() async {
+        let service = FakeMessageService()
+        service.application = .success(nil)
+        let gate = CallGate()
+        service.applicationGate = gate
+        let inbox = MessageInbox(service: service)
+        let starting = Task { await inbox.start() }
+        await gate.waitForCall()
+
+        service.application = .success("app1")
+        await inbox.applicationSubmitted()
+        gate.open()
+        await starting.value
+
+        XCTAssertEqual(service.listenedTo, ["app1"])
+    }
+
+    func testASubmittedApplicationWhileListeningKeepsTheOneListener() async {
+        let service = FakeMessageService()
+        let inbox = await started(service, with: [reply])
+
+        await inbox.applicationSubmitted()
+
+        XCTAssertEqual(service.listenedTo, ["app1"])
+        XCTAssertEqual(inbox.state, .ready([reply]))
+        XCTAssertEqual(service.stopped, 0)
     }
 
     func testAFailureShowsAMessageAndRetryStartsAgain() async {

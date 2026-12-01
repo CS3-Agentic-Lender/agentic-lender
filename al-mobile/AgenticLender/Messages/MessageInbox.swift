@@ -26,6 +26,8 @@ final class MessageInbox {
     private var listener: MessageListener?
     private var applicationID: String?
     private var isStarting = false
+    /// An application was submitted while `start()` was looking for one, so its answer may be out of date.
+    private var submittedWhileStarting = false
     /// Messages the borrower has seen in the thread. They count as read on this phone straight
     /// away, before al-core's mark-read reaches Firestore and the listener brings it back.
     private var seenIDs: Set<String> = []
@@ -50,6 +52,20 @@ final class MessageInbox {
         guard listener == nil, !isStarting else { return }
         isStarting = true
         defer { isStarting = false }
+        repeat {
+            submittedWhileStarting = false
+            await listenToCurrentApplication()
+        } while submittedWhileStarting && state == .noApplication
+    }
+
+    /// Starts listening once the borrower's first application is submitted: the tabs opened before there
+    /// was a thread, so their `start()` stopped at "no application". Does nothing while already listening.
+    func applicationSubmitted() async {
+        submittedWhileStarting = isStarting
+        await start()
+    }
+
+    private func listenToCurrentApplication() async {
         state = .loading
         do {
             guard let applicationID = try await service.currentApplicationID() else {
