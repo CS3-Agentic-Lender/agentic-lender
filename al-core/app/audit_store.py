@@ -24,7 +24,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app import audit
 from app.audit import AuditRecordError
-from app.chain import AuditRegistry, ChainError
+from app.chain import AuditRegistry, ChainError, Step, no_step
 from app.firestore import db
 
 log = logging.getLogger("al-core.audit_store")
@@ -62,7 +62,7 @@ def _keep_the_transaction_found_on_the_registry(ref, application_id: str, regist
     ref.update({"auditTxHash": tx_hash, "updatedAt": SERVER_TIMESTAMP})
 
 
-def anchor(application_id: str, registry: AuditRegistry) -> Anchored:
+def anchor(application_id: str, registry: AuditRegistry, on_step: Step = no_step) -> Anchored:
     ref = db().collection("applications").document(application_id)
     snap = ref.get()
     if not snap.exists:
@@ -76,6 +76,7 @@ def anchor(application_id: str, registry: AuditRegistry) -> Anchored:
     ]
     record = audit.build_record(application_id, application, run, calls)
     audit_hash = audit.audit_hash(record)
+    on_step("audit_hashed", f"Audit record built and hashed: {audit_hash[:12]}")
 
     saved = ref.collection("audit").document("record")
     existing = saved.get()
@@ -85,7 +86,7 @@ def anchor(application_id: str, registry: AuditRegistry) -> Anchored:
     else:
         saved.set({**record, "auditHash": audit_hash})
 
-    stored = registry.store(application_id, audit_hash)
+    stored = registry.store(application_id, audit_hash, on_step)
     if stored.tx_hash:
         ref.update({"auditTxHash": stored.tx_hash, "updatedAt": SERVER_TIMESTAMP})
     elif not application.get("auditTxHash"):

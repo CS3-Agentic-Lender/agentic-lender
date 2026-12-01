@@ -15,6 +15,7 @@ key read from the environment, never from a file in the repo. Settings (names ar
 
 import json
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,14 @@ from app.audit import application_ref
 DEPLOYMENTS = Path(__file__).resolve().parent.parent / "chain" / "deployments"
 DEFAULT_RPC_URL = "http://127.0.0.1:8545"
 RECEIPT_TIMEOUT_S = 60
+
+# Told about each real point a chain write reaches (sent, confirmed, already there), so the mint can show its progress
+# (app/mint.py writes them to applications/{id}/audit/mintLog). Called as step(name, text, tx_hash=None).
+Step = Callable[..., None]
+
+
+def no_step(step: str, text: str, tx_hash: str | None = None) -> None:
+    pass
 
 
 def connect(rpc_url: str) -> Web3:
@@ -168,12 +177,13 @@ class AuditRegistry:
             return None
         return "0x" + events[0]["transactionHash"].hex().removeprefix("0x")
 
-    def store(self, application_id: str, audit_hash: str) -> Stored:
+    def store(self, application_id: str, audit_hash: str, on_step: Step = no_step) -> Stored:
         """Write the audit hash for an application. The same hash again is safe; a different one is an error."""
         value = _bytes32(audit_hash)
         existing = self.record_of(application_id)
         if existing is not None:
             if existing[0] == value.hex():
+                on_step("audit_already_anchored", "The audit hash is already on the registry")
                 return Stored(tx_hash=None, already_stored=True)
             raise ChainError("a different audit hash is already stored for this application")
 
@@ -185,6 +195,8 @@ class AuditRegistry:
             )
             signed = self.account.sign_transaction(tx)
             tx_hash = self.w3.eth.send_raw_transaction(signed.raw_transaction)
+            sent = "0x" + tx_hash.hex().removeprefix("0x")
+            on_step("audit_sent", "Audit hash sent to the registry", sent)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=RECEIPT_TIMEOUT_S)
         except ContractLogicError as exc:  # the contract said no, and the reason helps: a missing role, a hash already stored
             reason = str(getattr(exc, "message", None) or exc)[:200]
@@ -193,4 +205,5 @@ class AuditRegistry:
             raise ChainError(f"the audit hash could not be stored: {type(exc).__name__}") from None
         if receipt["status"] != 1:
             raise ChainError("the chain rejected the audit hash")
-        return Stored(tx_hash="0x" + tx_hash.hex().removeprefix("0x"), already_stored=False)
+        on_step("audit_confirmed", "Audit hash confirmed on the chain")
+        return Stored(tx_hash=sent, already_stored=False)
