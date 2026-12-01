@@ -116,3 +116,10 @@ def test_a_provider_error_line_never_carries_the_raw_body():
     assert activity.provider_error_line("gemini", body) == "gemini error: HTTP 503"
     assert activity.provider_error_line("groq", "connection reset by peer") == "groq error: connection reset by peer"
     assert len(activity.provider_error_line("groq", "x" * 300)) <= len("groq error: ") + 80
+
+
+def test_a_rejected_reply_line_never_quotes_the_reply():
+    lines = []
+    with activity.for_step(lines.append):
+        activity.attempt_ended({"outcome": "invalid_reply", "error": "expected a vote, got: 'the borrower Ann Lee earns 92k'", "provider": "groq"})
+    assert lines == ["Reply rejected: it didn't match the expected format"]

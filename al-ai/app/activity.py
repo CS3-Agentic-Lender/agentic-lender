@@ -50,7 +50,7 @@ def attempt_ended(attempt: dict) -> None:
     if outcome == "ok":
         note(f"Reply accepted after {attempt['duration_s']:.1f} s")
     elif outcome == "invalid_reply":
-        note(f"Reply rejected: {error}")
+        note("Reply rejected: it didn't match the expected format")
     elif outcome == "missing_key":
         note(f"Not sent: {error}")
     else:
