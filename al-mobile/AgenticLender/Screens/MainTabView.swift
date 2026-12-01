@@ -65,7 +65,10 @@ struct MainTabView: View {
         }
         .tint(Theme.pine)
         // Home's card and the Messages badge are live from the start, whichever tab is open.
-        .task { await inbox.start() }
+        .task {
+            applicationCard.start()
+            await inbox.start()
+        }
         // A first application submitted after the tabs opened: its thread has to be found then.
         .onChange(of: applicationCard.submittedApplicationID) { _, submitted in
             guard submitted != nil else { return }
