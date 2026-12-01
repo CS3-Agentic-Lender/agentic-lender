@@ -29,13 +29,15 @@ export function LtvExposureChart({ result }: { result: DownturnResult }) {
           </div>
         ))}
       </div>
-      <table className="sr-only">
-        <caption>Applications above LTV thresholds before and after the price fall</caption>
-        <thead><tr><th scope="col">Threshold</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
-        <tbody>{rows.map(({ key, label }) => (
-          <tr key={key}><th scope="row">{label}</th><td>{result.totals.before[key].count}</td><td>{result.totals.after[key].count}</td></tr>
-        ))}</tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <caption>Applications above LTV thresholds before and after the price fall</caption>
+          <thead><tr><th scope="col">Threshold</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>{rows.map(({ key, label }) => (
+            <tr key={key}><th scope="row">{label}</th><td>{result.totals.before[key].count}</td><td>{result.totals.after[key].count}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
     </section>
   );
 }
