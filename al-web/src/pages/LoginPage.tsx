@@ -1,15 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { Mark } from '../components/Mark';
 import { AuthLoadingPage } from '../components/auth/AuthLoadingPage';
 import { SessionRetryPage } from '../components/auth/SessionRetryPage';
-import { portalHomeFor } from '../utils/portalHomeFor';
+import { signInDestination } from '../utils/portalHomeFor';
 import { useAuth } from '../context/AuthContext';
 import { getSignInErrorMessage } from '../services/authService';
 
 export function LoginPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -20,8 +21,8 @@ export function LoginPage() {
       return;
     }
 
-    navigate(portalHomeFor(auth.role), { replace: true });
-  }, [auth.status, auth.role, navigate]);
+    navigate(signInDestination(auth.role, state), { replace: true });
+  }, [auth.status, auth.role, navigate, state]);
 
   if (auth.status === 'loading') {
     return <AuthLoadingPage />;

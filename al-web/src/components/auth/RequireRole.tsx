@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import type { PortalRole } from '../../services/authService';
 import { AuthLoadingPage } from './AuthLoadingPage';
@@ -10,13 +10,14 @@ interface RequireRoleProps {
 
 export function RequireRole({ allowedRoles }: RequireRoleProps) {
   const auth = useAuth();
+  const location = useLocation();
 
   if (auth.status === 'loading') {
     return <AuthLoadingPage />;
   }
 
   if (auth.status === 'anonymous') {
-    return <Navigate replace to="/login" />;
+    return <Navigate replace state={{ from: location }} to="/login" />;
   }
 
   if (auth.status === 'error') {
