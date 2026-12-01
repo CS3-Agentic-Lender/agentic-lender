@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useAuditPackService } from '../../context/AuditPackContext';
 import { ApiError } from '../../services/apiClient';
 import { chainDecodeFailureMessage, type ChainDecode } from '../../services/auditPackService';
@@ -12,7 +12,9 @@ type DecodeState =
   | { status: 'failed'; message: string }
   | { status: 'ready'; decode: ChainDecode };
 
-type Check = boolean | null; // null: the approved loan has nothing to compare with
+// How one loan note term compares with the audit record. `missing`: the record holds no value to compare with, so it proves nothing.
+type Check = 'matches' | 'differs' | 'missing';
+type Verdict = { tone: 'verified' | 'partial' | 'mismatch'; text: string; reason: string };
 
 // Hashes from the record are bare hex and the chain's are 0x-hex: compare them as one.
 const bare = (hash: string) => hash.toLowerCase().replace(/^0x/, '');
@@ -20,60 +22,79 @@ const at = (seconds: number) => formatDateTime(new Date(seconds * 1000));
 const capitalise = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : 'Not recorded');
 
-function Icon({ ok }: { ok: boolean }) {
+const iconPaths = {
+  tick: <path d="M3.5 8.4 6.6 11.5 12.5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />,
+  cross: <path d="m4.5 4.5 7 7m0-7-7 7" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />,
+  alert: <path d="M8 3.5v5.5M8 12v.5" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />,
+};
+
+function Icon({ shape }: { shape: keyof typeof iconPaths }) {
   return (
     <svg aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" fill="none" viewBox="0 0 16 16">
-      {ok ? (
-        <path d="M3.5 8.4 6.6 11.5 12.5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-      ) : (
-        <path d="m4.5 4.5 7 7m0-7-7 7" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-      )}
+      {iconPaths[shape]}
     </svg>
   );
 }
 
-// The one-line answer and why, naming the first problem an underwriter would care about.
-function verdictOf(decode: ChainDecode, fieldChecks: Check[]) {
+const verdictStyle = {
+  verified: { box: 'bg-success-soft text-success', icon: 'tick' },
+  partial: { box: 'bg-neutral text-neutral-text', icon: 'alert' },
+  mismatch: { box: 'bg-danger-soft text-error', icon: 'cross' },
+} as const;
+
+// The one-line answer and why, naming the first problem an underwriter would care about. The record and its fingerprint are
+// built and stored on the blockchain by the mint (al-core app/mint.py, app/audit_store.py), not at sign-off.
+function verdictOf(decode: ChainDecode, fieldChecks: Check[]): Verdict {
   const { verification, audit_registry: registry, loan_note: loanNote } = decode;
   const reason =
     registry.hash === null
       ? 'Nothing was recorded on the blockchain for this decision.'
       : bare(registry.hash) !== bare(verification.computed_hash)
-        ? 'The decision record has changed since sign-off, so its fingerprint no longer matches the one on the blockchain.'
+        ? 'The decision record has changed since the loan note was minted, so its fingerprint no longer matches the one on the blockchain.'
         : !verification.calls_match
-          ? 'An AI agent report has changed since sign-off.'
+          ? 'An AI agent report has changed since the loan note was minted.'
           : loanNote.note === null
             ? 'The blockchain holds no loan note for this loan file.'
-            : fieldChecks.includes(false)
+            : fieldChecks.includes('differs')
               ? 'The loan note on the blockchain differs from the approved loan.'
               : !verification.verified
                 ? 'The fingerprint stored with the record does not match the record.'
                 : null;
-  return reason === null
-    ? {
-        ok: true,
-        text: 'Verified: the blockchain matches this loan file',
-        reason: 'The decision record still has the fingerprint recorded at sign-off, and the loan note holds the approved terms.',
-      }
-    : { ok: false, text: 'Mismatch: the loan file no longer matches what was recorded on the blockchain', reason };
+  if (reason !== null) {
+    return { tone: 'mismatch', text: 'Mismatch: the loan file no longer matches what was recorded on the blockchain', reason };
+  }
+  if (fieldChecks.includes('missing')) {
+    return {
+      tone: 'partial',
+      text: "Partly verified: the fingerprint matches, but the record doesn't hold every loan term to compare",
+      reason: 'The decision record still has the fingerprint stored on the blockchain when the loan note was minted. A term marked "Not in the record" could not be checked against the loan note.',
+    };
+  }
+  return {
+    tone: 'verified',
+    text: 'Verified: the blockchain matches this loan file',
+    reason: 'The decision record still has the fingerprint stored on the blockchain when the loan note was minted, and the loan note holds the approved terms.',
+  };
 }
 
-function Row({ label, value, check = null }: { label: string; value: ReactNode; check?: Check }) {
+function Row({ label, value, check }: { label: string; value: ReactNode; check?: Check }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="ml-auto flex min-w-0 flex-wrap items-start justify-end gap-x-1.5 text-right break-words">
         {value}
-        {check === true ? (
+        {check === 'matches' ? (
           <span className="inline-flex text-success" title="Matches the approved loan">
-            <Icon ok />
+            <Icon shape="tick" />
             <span className="sr-only">Matches the approved loan</span>
           </span>
-        ) : check === false ? (
+        ) : check === 'differs' ? (
           <span className="inline-flex items-start gap-1 text-sm font-medium text-error">
-            <Icon ok={false} />
+            <Icon shape="cross" />
             Differs from the approved loan
           </span>
+        ) : check === 'missing' ? (
+          <span className="text-sm text-muted">Not in the record</span>
         ) : null}
       </dd>
     </div>
@@ -94,10 +115,31 @@ function ExplorerLink({ network, hash }: { network: string; hash: string | null 
   ) : null;
 }
 
+// The underwriter's name from their profile; their id until it loads, or for good when the profile can't be read (a broker can't).
+function useUnderwriterName(uid: string | null) {
+  const service = useAuditPackService();
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (uid === null) {
+      return;
+    }
+    let current = true;
+    service.userName(uid).then(
+      (found) => current && setName(found),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [service, uid]);
+  return name ?? uid;
+}
+
 function DecodeView({ decode }: { decode: ChainDecode }) {
   const { record, agent_calls: calls, audit_registry: registry, loan_note: loanNote, verification, network } = decode;
   const note = loanNote.note;
-  const matches = (onChain: unknown, approved: unknown): Check => (approved === undefined ? null : onChain === approved);
+  const matches = (onChain: unknown, approved: unknown): Check =>
+    approved === undefined || approved === null ? 'missing' : onChain === approved ? 'matches' : 'differs';
   const checks = note
     ? {
         amount: matches(note.principal_cents, record.principalCents),
@@ -107,11 +149,13 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
     : null;
   const verdict = verdictOf(decode, checks ? Object.values(checks) : []);
   const signedOff = typeof record.signedOffAt === 'string' ? formatDateTime(new Date(record.signedOffAt)) : null;
+  const underwriter = text(useUnderwriterName(typeof record.underwriterId === 'string' && record.underwriterId !== '' ? record.underwriterId : null));
+  const style = verdictStyle[verdict.tone];
 
   return (
     <div className="mt-4 space-y-6">
-      <div className={`flex items-start gap-2 rounded-lg p-3 ${verdict.ok ? 'bg-success-soft text-success' : 'bg-danger-soft text-error'}`}>
-        <Icon ok={verdict.ok} />
+      <div className={`flex items-start gap-2 rounded-lg p-3 ${style.box}`}>
+        <Icon shape={style.icon} />
         <div>
           <p className="font-semibold">{verdict.text}</p>
           <p className="mt-1 text-sm">{verdict.reason}</p>
@@ -139,17 +183,17 @@ function DecodeView({ decode }: { decode: ChainDecode }) {
         <dl className="mt-1 divide-y divide-line/70">
           <Row label="Decision" value={capitalise(text(record.decision))} />
           <Row label="Risk tier" value={text(record.riskTier)} />
-          <Row label="Signed off by" value={signedOff ? `${text(record.underwriterId)}, ${signedOff}` : text(record.underwriterId)} />
+          <Row label="Signed off by" value={signedOff ? `${underwriter}, ${signedOff}` : underwriter} />
           <Row
             label={`${plural(calls.length, 'AI agent report')} included`}
             value={calls.map((call) => capitalise(call.agent ?? 'unknown agent')).join(', ') || 'None'}
           />
         </dl>
         <p className="mt-2 text-sm leading-6 text-muted">
-          A SHA-256 fingerprint of this record was stored on the blockchain at sign-off; any later change to the record breaks the match.
+          A SHA-256 fingerprint of this record was stored on the blockchain when the loan note was minted; any later change to the record breaks the match.
         </p>
         <p className="mt-1 text-sm">
-          {registry.stored_at === null ? 'Not recorded on the blockchain.' : `Recorded ${at(registry.stored_at)}`}
+          {registry.stored_at === null ? 'Not recorded on the blockchain.' : `Fingerprint stored at mint, ${at(registry.stored_at)}`}
         </p>
         <ExplorerLink hash={registry.transaction?.tx_hash ?? null} network={network} />
       </section>

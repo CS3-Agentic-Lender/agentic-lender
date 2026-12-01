@@ -49,7 +49,7 @@ afterEach(() => {
 
 function renderActions(getAuditPack: AuditPackService['getAuditPack']) {
   return render(
-    <AuditPackServiceContext.Provider value={{ getAuditPack, chainDecode: notDeployed }}>
+    <AuditPackServiceContext.Provider value={{ getAuditPack, chainDecode: notDeployed, userName: () => Promise.resolve(null) }}>
       <AuditPackActions applicationId="app-funded" />
     </AuditPackServiceContext.Provider>,
   );

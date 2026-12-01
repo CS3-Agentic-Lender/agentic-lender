@@ -1,4 +1,7 @@
+import { doc, getDoc } from 'firebase/firestore';
 import { ApiError, createApiClient, type ApiClient } from './apiClient';
+import { readString } from './clientsService';
+import { db } from './firebase';
 
 // GET /core/applications/{id}/audit-pack (al-core app/audit_pack.py), with the API's snake_case names.
 // The record is the canonical one the audit hash was worked out from, so it is kept exactly as returned.
@@ -60,6 +63,8 @@ export interface ChainDecode {
 export interface AuditPackService {
   getAuditPack(applicationId: string): Promise<AuditPack>;
   chainDecode(applicationId: string): Promise<ChainDecode>;
+  // The fullName on users/{uid}, or null if it has none. Underwriters may read any profile; a broker is refused, so it rejects.
+  userName(uid: string): Promise<string | null>;
 }
 
 function isMap(value: unknown): value is Record<string, unknown> {
@@ -140,6 +145,10 @@ export function createAuditPackService(client: ApiClient = createApiClient()): A
         throw new ApiError('response', 'The server returned unreadable chain data. Reload and try again.');
       }
       return decoded;
+    },
+    async userName(uid) {
+      const profile = await getDoc(doc(db, 'users', uid));
+      return readString(profile.data()?.fullName);
     },
   };
 }
