@@ -61,7 +61,7 @@ service cloud.firestore {
         || brokerOwns(resource.data.brokerId, resource.data.status)
         || (isRole('borrower') && resource.data.borrowerId == request.auth.uid);
 
-      // Written once at mint. Not readable by the borrower.
+      // `record`, written once at mint, and `mintLog`, rewritten on each mint attempt. al-core writes both. Not readable by the borrower.
       match /audit/{docId} {
         allow read: if isRole('underwriter') || isAdmin()
           || brokerOwns(application(appId).brokerId, application(appId).status);
