@@ -47,6 +47,42 @@ final class SupportFormTests: XCTestCase {
         XCTAssertEqual(errors[.message], "Keep the message to 1,000 characters")
     }
 
+    /// al-core counts Unicode code points, so an emoji made of several counts as several.
+    func testTheSubjectLimitCountsEmojiTheWayAlCoreDoes() {
+        // Each emoji and the most of it that fits in al-core's 100.
+        let cases: [(emoji: String, most: Int)] = [
+            ("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", 14), // family, 7
+            ("\u{1F1EE}\u{1F1EA}", 50), // flag, 2
+            ("\u{1F44D}\u{1F3FD}", 50), // thumbs up with a skin tone, 2
+            ("e\u{301}", 50), // e and a combining accent, 2
+        ]
+        for (emoji, most) in cases {
+            XCTAssertEqual(filled(subject: String(repeating: emoji, count: most)).errors, [:], emoji)
+
+            let tooLong = filled(subject: String(repeating: emoji, count: most + 1))
+            XCTAssertEqual(tooLong.errors, [.subject: "Keep the subject to 100 characters"], emoji)
+            XCTAssertNil(tooLong.body(applicationID: nil), "al-core would refuse it: \(emoji)")
+        }
+    }
+
+    func testTheMessageLimitAndCounterCountEmojiTheSameWay() {
+        let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}"
+        let fits = filled(message: String(repeating: family, count: 142))
+        XCTAssertEqual(fits.errors, [:])
+        XCTAssertEqual(fits.messageCount, "994 / 1,000")
+
+        let tooLong = filled(message: String(repeating: family, count: 143))
+        XCTAssertEqual(tooLong.errors, [.message: "Keep the message to 1,000 characters"])
+        XCTAssertEqual(tooLong.messageCount, "1,001 / 1,000")
+    }
+
+    func testSpacesAroundTheSubjectAndMessageAreNotCounted() {
+        let form = filled(subject: "  " + String(repeating: "a", count: 100) + " \n", message: "\n " + String(repeating: "a", count: 1000) + "  \n")
+
+        XCTAssertEqual(form.errors, [:])
+        XCTAssertEqual(form.messageCount, "1,000 / 1,000", "what's sent is trimmed")
+    }
+
     func testTheCounterShowsCharactersUsed() {
         XCTAssertEqual(filled(message: "Hello").messageCount, "5 / 1,000")
     }
