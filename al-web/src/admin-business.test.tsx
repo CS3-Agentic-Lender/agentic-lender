@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { Timestamp } from 'firebase/firestore';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isoDay } from './pages/admin/business/figures';
 import { formatDate } from './utils/formatters';
 import type { CommitteeRun } from './services/committeeService';
@@ -19,9 +19,20 @@ import {
   renderAdmin,
 } from './test/adminHarness';
 
-afterEach(cleanup);
+// Friday 20 November 2026, local time: the month of the harness's default createdAt.
+const NOW = new Date(2026, 10, 20, 12);
 
-const thisMonth = Timestamp.fromDate(new Date());
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const thisMonth = Timestamp.fromDate(NOW);
 
 function applications() {
   return [
