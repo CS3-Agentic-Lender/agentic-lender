@@ -113,6 +113,27 @@ final class HomeApplicationCardModelTests: XCTestCase {
         XCTAssertEqual(model.state, .application(app("Applied")))
     }
 
+    func testOnlyASubmittedApplicationHasASubmittedID() {
+        let service = FakeHomeApplicationService()
+        let model = HomeApplicationCardModel(service: service)
+        XCTAssertNil(model.submittedApplicationID, "loading")
+        model.start()
+
+        service.push(.success(nil))
+        XCTAssertNil(model.submittedApplicationID, "no application")
+
+        service.push(.success(app("Draft")))
+        XCTAssertNil(model.submittedApplicationID, "the broker can't read a draft")
+
+        for status in ["Applied", "AI Deliberated", "Underwriter Approved", "Declined", "Funded", "Closed"] {
+            service.push(.success(app(status)))
+            XCTAssertEqual(model.submittedApplicationID, "a1", status)
+        }
+
+        service.push(.failure(.network))
+        XCTAssertNil(model.submittedApplicationID, "failed")
+    }
+
     func testNoApplicationShowsTheStartCard() {
         let service = FakeHomeApplicationService()
         let model = HomeApplicationCardModel(service: service)

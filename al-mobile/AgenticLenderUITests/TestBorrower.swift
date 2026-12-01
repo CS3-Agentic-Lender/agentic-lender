@@ -95,6 +95,22 @@ struct TestBorrower {
         return id
     }
 
+    /// Writes an unread message from the broker on an application's thread, as al-core would.
+    func seedBrokerMessage(_ text: String, on applicationID: String) async throws {
+        try await EmulatorBackend.send(
+            "PATCH",
+            EmulatorBackend.firestore("applications/\(applicationID)/messages/\(Self.newDocumentID())"),
+            token: EmulatorBackend.ownerToken,
+            json: ["fields": [
+                "senderId": EmulatorBackend.value("broker1"),
+                "senderRole": EmulatorBackend.value("broker"),
+                "text": EmulatorBackend.value(text),
+                "sentAt": EmulatorBackend.value(Date()),
+                "read": ["booleanValue": false],
+            ]]
+        )
+    }
+
     /// Moves an application to `status` the way the backend does: the status and a new history entry.
     func moveApplication(_ id: String, to status: String, history: [[String: Any]]) async throws {
         var url = URLComponents(url: EmulatorBackend.firestore("applications/\(id)"), resolvingAgainstBaseURL: false)!
