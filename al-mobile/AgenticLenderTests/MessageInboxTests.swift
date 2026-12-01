@@ -8,7 +8,7 @@ private final class FakeMessageService: MessageService {
     var application: Result<String?, MessageError> = .success("app1")
     private(set) var listenedTo: [String] = []
     private(set) var stopped = 0
-    private var onChange: ((Result<[Message], MessageError>) -> Void)?
+    private var onChange: [String: (Result<[Message], MessageError>) -> Void] = [:]
 
     /// When set, finding the application waits here until the test opens it.
     var applicationGate: CallGate?
@@ -22,12 +22,13 @@ private final class FakeMessageService: MessageService {
 
     func listen(to applicationID: String, onChange: @escaping (Result<[Message], MessageError>) -> Void) -> MessageListener {
         listenedTo.append(applicationID)
-        self.onChange = onChange
+        self.onChange[applicationID] = onChange
         return MessageListener { [weak self] in self?.stopped += 1 }
     }
 
-    func push(_ result: Result<[Message], MessageError>) {
-        onChange?(result)
+    /// A change in a thread. It reaches the inbox even after the listener stopped, as one already on its way would.
+    func push(_ result: Result<[Message], MessageError>, on applicationID: String = "app1") {
+        onChange[applicationID]?(result)
     }
 
     /// What each send answers, in order; the last one repeats. A server id, or an error.
@@ -95,7 +96,7 @@ final class MessageInboxTests: XCTestCase {
         await inbox.start()
 
         service.application = .success("app1")
-        await inbox.applicationSubmitted()
+        inbox.applicationSubmitted("app1")
         service.push(.success([reply]))
 
         XCTAssertEqual(service.listenedTo, ["app1"])
@@ -115,18 +116,103 @@ final class MessageInboxTests: XCTestCase {
         await gate.waitForCall()
 
         service.application = .success("app1")
-        await inbox.applicationSubmitted()
+        inbox.applicationSubmitted("app1")
         gate.open()
         await starting.value
 
         XCTAssertEqual(service.listenedTo, ["app1"])
     }
 
+    func testALookupThatFailsAfterASubmitKeepsTheThread() async {
+        let service = FakeMessageService()
+        service.application = .failure(.network)
+        let gate = CallGate()
+        service.applicationGate = gate
+        let inbox = MessageInbox(service: service)
+        let starting = Task { await inbox.start() }
+        await gate.waitForCall()
+
+        inbox.applicationSubmitted("app1")
+        service.push(.success([reply]))
+        gate.open()
+        await starting.value
+
+        XCTAssertEqual(inbox.state, .ready([reply]))
+        XCTAssertEqual(service.listenedTo, ["app1"])
+    }
+
+    // MARK: - Another application is submitted after the first one ended
+
+    func testSubmittingAnotherApplicationMovesToItsThread() async {
+        let service = FakeMessageService()
+        let inbox = await started(service, with: [reply])
+        let second = Message(id: "m9", senderID: "bob", senderRole: .broker, text: "Hi again", sentAt: .now, read: false)
+
+        inbox.applicationSubmitted("app2")
+        XCTAssertEqual(inbox.unreadCount, 0, "the old thread's unread replies don't stay on the badge")
+        service.push(.success([second]), on: "app2")
+
+        XCTAssertEqual(service.listenedTo, ["app1", "app2"])
+        XCTAssertEqual(service.stopped, 1)
+        XCTAssertEqual(inbox.state, .ready([second]))
+
+        await inbox.send("Thanks")
+        XCTAssertEqual(service.sent.map(\.applicationID), ["app2"])
+        await inbox.markThreadRead()
+        XCTAssertEqual(service.markedRead, ["app2"])
+    }
+
+    func testALateChangeInTheOldThreadIsIgnored() async {
+        let service = FakeMessageService()
+        let inbox = await started(service)
+        inbox.applicationSubmitted("app2")
+        service.push(.success([]), on: "app2")
+
+        service.push(.success([reply]), on: "app1")
+        XCTAssertEqual(inbox.state, .ready([]))
+
+        service.push(.failure(.unavailable), on: "app1")
+        XCTAssertEqual(inbox.state, .ready([]))
+        XCTAssertEqual(service.listenedTo, ["app1", "app2"])
+    }
+
+    func testAnUnsentMessageIsNeverSentOnAnotherApplicationsThread() async throws {
+        let service = FakeMessageService()
+        service.sendResults = [.failure(.network), .success("srv2")]
+        let inbox = await started(service)
+        await inbox.send("About my first application")
+        let failed = try XCTUnwrap(myBubbles(inbox).first)
+
+        inbox.applicationSubmitted("app2")
+        service.push(.success([]), on: "app2")
+        await inbox.retry(failed.id)
+
+        XCTAssertTrue(myBubbles(inbox).isEmpty, "it belongs to the old thread")
+        XCTAssertEqual(service.sent.map(\.applicationID), ["app1"])
+    }
+
+    func testAMessageStillSendingWhenTheThreadChangesStaysOnItsOwnThread() async {
+        let service = FakeMessageService()
+        let gate = CallGate()
+        service.sendGate = gate
+        let inbox = await started(service)
+        let sending = Task { await inbox.send("Hi") }
+        await gate.waitForCall()
+
+        inbox.applicationSubmitted("app2")
+        service.push(.success([]), on: "app2")
+        gate.open()
+        await sending.value
+
+        XCTAssertEqual(service.sent.map(\.applicationID), ["app1"])
+        XCTAssertTrue(myBubbles(inbox).isEmpty)
+    }
+
     func testASubmittedApplicationWhileListeningKeepsTheOneListener() async {
         let service = FakeMessageService()
         let inbox = await started(service, with: [reply])
 
-        await inbox.applicationSubmitted()
+        inbox.applicationSubmitted("app1")
 
         XCTAssertEqual(service.listenedTo, ["app1"])
         XCTAssertEqual(inbox.state, .ready([reply]))

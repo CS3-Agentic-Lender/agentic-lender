@@ -26,8 +26,6 @@ final class MessageInbox {
     private var listener: MessageListener?
     private var applicationID: String?
     private var isStarting = false
-    /// An application was submitted while `start()` was looking for one, so its answer may be out of date.
-    private var submittedWhileStarting = false
     /// Messages the borrower has seen in the thread. They count as read on this phone straight
     /// away, before al-core's mark-read reaches Firestore and the listener brings it back.
     private var seenIDs: Set<String> = []
@@ -52,35 +50,45 @@ final class MessageInbox {
         guard listener == nil, !isStarting else { return }
         isStarting = true
         defer { isStarting = false }
-        repeat {
-            submittedWhileStarting = false
-            await listenToCurrentApplication()
-        } while submittedWhileStarting && state == .noApplication
-    }
-
-    /// Starts listening once the borrower's first application is submitted: the tabs opened before there
-    /// was a thread, so their `start()` stopped at "no application". Does nothing while already listening.
-    func applicationSubmitted() async {
-        submittedWhileStarting = isStarting
-        await start()
-    }
-
-    private func listenToCurrentApplication() async {
         state = .loading
+        let found: Result<String?, MessageError>
         do {
-            guard let applicationID = try await service.currentApplicationID() else {
-                state = .noApplication
-                return
-            }
-            self.applicationID = applicationID
-            listener = service.listen(to: applicationID) { [weak self] result in
-                self?.received(result)
-            }
+            found = .success(try await service.currentApplicationID())
         } catch let error as MessageError {
-            state = .failed(Self.message(for: error))
+            found = .failure(error)
         } catch {
             logger.error("Unexpected error finding the application to message on: \(error.localizedDescription, privacy: .public)")
-            state = .failed(Self.message(for: .unavailable))
+            found = .failure(.unavailable)
+        }
+        // An application submitted during the lookup is already being listened to, and is newer than the answer.
+        guard listener == nil else { return }
+        switch found {
+        case .success(let applicationID?): listen(to: applicationID)
+        case .success(nil): state = .noApplication
+        case .failure(let error): state = .failed(Self.message(for: error))
+        }
+    }
+
+    /// Moves to the thread of the application the borrower has just submitted: their first, or another
+    /// once the last one ended. Does nothing when it's the thread already listened to.
+    func applicationSubmitted(_ applicationID: String) {
+        guard listener == nil || applicationID != self.applicationID else { return }
+        listen(to: applicationID)
+    }
+
+    private func listen(to applicationID: String) {
+        stop()
+        if applicationID != self.applicationID {
+            // Messages not yet sent belong to the thread they were written in.
+            pending = []
+            seenIDs = []
+        }
+        self.applicationID = applicationID
+        state = .loading
+        listener = service.listen(to: applicationID) { [weak self] result in
+            // A change already on its way when the thread changed is the old thread's.
+            guard let self, self.applicationID == applicationID else { return }
+            self.received(result)
         }
     }
 
