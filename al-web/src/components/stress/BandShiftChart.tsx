@@ -103,25 +103,27 @@ export function BandShiftChart({ before, after, pointsText }: BandShiftChartProp
         })}
       </div>
 
-      <table className="sr-only">
-        <caption>Applications in each affordability band before and after the {pointsText} rate shock</caption>
-        <thead>
-          <tr>
-            <th scope="col">Band</th>
-            <th scope="col">Before</th>
-            <th scope="col">After</th>
-          </tr>
-        </thead>
-        <tbody>
-          {AFFORDABILITY_BANDS.map((band) => (
-            <tr key={band}>
-              <th scope="row">{band}</th>
-              <td>{countText(before[band].count, before[band].sharePct)}</td>
-              <td>{countText(after[band].count, after[band].sharePct)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Applications in each affordability band before and after the {pointsText} rate shock</caption>
+          <thead>
+            <tr>
+              <th scope="col">Band</th>
+              <th scope="col">Before</th>
+              <th scope="col">After</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {AFFORDABILITY_BANDS.map((band) => (
+              <tr key={band}>
+                <th scope="row">{band}</th>
+                <td>{countText(before[band].count, before[band].sharePct)}</td>
+                <td>{countText(after[band].count, after[band].sharePct)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
