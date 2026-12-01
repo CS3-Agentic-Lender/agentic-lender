@@ -162,8 +162,14 @@ export function auditPackFailureMessage(error: unknown): string {
   if (error.status === 409) {
     return 'The audit pack is available once the loan note is minted.';
   }
-  if (error.status === 401 || error.status === 403 || error.status === 404) {
+  if (error.status === 401) {
+    return 'Your session has expired. Sign in again.';
+  }
+  if (error.status === 403 || error.status === 404) {
     return 'You are not allowed to download this audit pack.';
+  }
+  if (error.status === 503) {
+    return "Couldn't reach the server. Try again.";
   }
   if (error.kind === 'network') {
     return 'Could not reach the server. Check your connection and try again.';
@@ -176,7 +182,8 @@ export function chainDecodeFailureMessage(error: unknown): string {
     return 'Could not read the chain. Please try again.';
   }
   if (error.status === 503) {
-    // Only al-core's chain setup says this; a 503 from the token check (Firebase unreachable) is a plain outage.
+    // Matches the wording of al-core/app/chain_decode.py's 503 (both 503s share one error code); a 503 from the token
+    // check (Firebase unreachable) is a plain outage. Change both together.
     return error.message.startsWith('The blockchain is not set up')
       ? 'The blockchain is not set up on this server, so there is nothing to decode.'
       : "Couldn't reach the server. Try again.";
