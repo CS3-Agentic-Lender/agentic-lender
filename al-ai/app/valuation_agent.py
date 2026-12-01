@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Callable
 
-from app import affordability, valuation_checks
+from app import activity, affordability, valuation_checks
 from app import retry_policy
 from app.llm import clients, config
 
@@ -220,6 +220,7 @@ def run(
             "request_id": None, "input_tokens": None, "output_tokens": None, "outcome": None, "error": None,
         }
         retry, retry_after, status = False, None, None
+        activity.calling(agent.provider, agent.model, attempt["attempt"])
         try:
             got = clients.complete_json(agent.provider, agent.model, SYSTEM, sent, SCHEMA, transport=transport, env=env, timeout=retry_policy.call_timeout(budget))
             attempt.update(raw_reply=got.raw_reply, request_id=got.request_id, input_tokens=got.input_tokens, output_tokens=got.output_tokens)
@@ -241,6 +242,7 @@ def run(
         attempt["duration_s"] = round(time.monotonic() - t0, 3)
         attempts.append(attempt)
         log.info(json.dumps(attempt))
+        activity.attempt_ended(attempt)
         if record is not None:
             try:
                 record(attempt, {"system": SYSTEM, "prompt": sent, "schema": SCHEMA})
@@ -254,6 +256,7 @@ def run(
             pause = retry_policy.pause_before_retry(provider_retries, retry_after, budget, status)
             if pause is None:
                 return AgentResult(False, None, budget.reason(), attempts)
+            activity.waiting(pause)
             sleep(pause)
             provider_retries += 1
 

@@ -10,6 +10,7 @@ The providers are fake (the same fake network as the committee tests), so no key
 
 import copy
 import os
+import re
 import threading
 import time
 import urllib.request
@@ -1089,7 +1090,7 @@ def test_a_complete_run_leaves_every_step_ok_with_its_times_and_the_agents_exact
     run = run_document(db, record["run_id"])
     assert set(run["steps"]) == set(committee.STEPS)
     for step in run["steps"].values():
-        assert set(step) == {"status", "startedAt", "finishedAt"} and step["status"] == "ok"
+        assert set(step) == {"status", "startedAt", "finishedAt", "activity"} and step["status"] == "ok"
         assert run["startedAt"] <= step["startedAt"] <= step["finishedAt"] <= run["finishedAt"]
     assert run["agents"] == reasoning_trail.fields(record)["agents"]
 
@@ -1124,6 +1125,21 @@ def test_while_the_strategist_runs_the_two_agents_reports_are_already_there(db, 
     assert all(seen["agents"][name] == final[name] for name in seen["agents"])  # what the portal saw live is what the run kept
 
 
+def test_each_step_keeps_its_activity_trail_in_order_with_utc_times(db):
+    application_id = applied(db)
+    record = auto_start.process(db, application_id, deps_factory=factory())
+    run = run_document(db, record["run_id"])
+    trail = run["steps"]["affordability"]["activity"]
+    assert [re.sub(r"\d+\.\d s", "N s", line["text"]) for line in trail] == [
+        "Calling ollama qwen3.5:9b", "Reply accepted after N s", "Vote: Conditionally Approve, rating adequate", "Done in N s"]
+    times = [line["at"] for line in trail]
+    assert times == sorted(times) and all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", at) for at in times)
+    started, finished = run["steps"]["affordability"]["startedAt"], run["steps"]["affordability"]["finishedAt"]
+    ms = timedelta(milliseconds=1)  # `at` is cut to the millisecond
+    assert started - ms <= datetime.fromisoformat(times[0]) and datetime.fromisoformat(times[-1]) <= finished
+    assert all(run["steps"][step]["activity"][-1]["text"].startswith("Done in ") for step in committee.STEPS)
+
+
 def test_a_failed_step_has_its_reason_and_the_steps_after_it_stay_queued(db):
     application_id = applied(db)
     record = auto_start.process(db, application_id, deps_factory=factory(tc.Providers(ollama=(500, b"boom"))))
@@ -1151,6 +1167,9 @@ def test_a_run_replaced_part_way_stops_writing_progress_from_then_on(db, monkeyp
     real = strategist_agent.run
 
     def replaced_before_the_strategist(facts, *, run_id, **kwargs):
+        deadline = time.monotonic() + 10  # the progress is written off the run's path: let the steps before this one land first
+        while time.monotonic() < deadline and run_document(db, run_id)["steps"]["calculations"]["status"] != "ok":
+            time.sleep(0.05)
         application_id = run_document(db, run_id)["applicationId"]
         db.collection("applications").document(application_id).update({"aiRunId": "run-new"})
         return real(facts, run_id=run_id, **kwargs)

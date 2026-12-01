@@ -23,8 +23,9 @@ background thread. The design is the one Dumi agreed on the ticket:
 
 The claim writes the base `ai_runs` fields (applicationId, brokerId, status, trigger, startedAt, finishedAt) plus rerunOf,
 failedStep and failureReason, and every step as queued under `steps`. While the run goes, each step's start and end, and each
-agent's report as its step ends, are written by FirestoreRunStore.save_step (AL-345). The finish adds the agents, the credit
-memo, the recommendations and the consensus (AL-62, see reasoning_trail.py), and the policy gate's result (policyGate, AL-305).
+agent's report as its step ends, are written by FirestoreRunStore.save_step (AL-345), and each step's activity trail by
+save_activity. The finish adds the agents, the credit memo, the recommendations and the consensus (AL-62, see
+reasoning_trail.py), and the policy gate's result (policyGate, AL-305).
 
     cd al-ai && FIRESTORE_EMULATOR_HOST=localhost:8080 uv run python -m app.auto_start
 """
@@ -219,6 +220,15 @@ def progress_fields(step: str, result: dict | None, at: datetime) -> dict:
     return fields
 
 
+def activity_fields(step: str, text: str, at: datetime) -> dict:
+    """The `ai_runs` field path for one line of a step's activity trail, as a list so lines queued together are written together."""
+    return {f"steps.{step}.activity": [{"at": at.isoformat(timespec="milliseconds").replace("+00:00", "Z"), "text": text}]}
+
+
+def _is_activity(path: str) -> bool:
+    return path.endswith(".activity")
+
+
 PROGRESS_FLUSH_S = 10.0  # how long the finish waits for the progress still queued; the finish's own write does not depend on it
 _FLUSH = object()
 
@@ -242,7 +252,14 @@ class FirestoreRunStore:
         """Queue a step's start or end for `ai_runs/{runId}` and return at once: a background thread writes it, so the run never waits
         on Firestore. The thread writes whatever has queued up since its last write as one write, so the two agents' starts are
         usually one. A write that fails is logged and the run goes on."""
-        self.progress.put((application_id, run_id, progress_fields(step, result, datetime.now(UTC))))
+        self._queue_progress(application_id, run_id, progress_fields(step, result, datetime.now(UTC)))
+
+    def save_activity(self, application_id: str, run_id: str, step: str, text: str) -> None:
+        """Queue one line of a step's activity trail, timed now, written the same way as the progress: off the run's path."""
+        self._queue_progress(application_id, run_id, activity_fields(step, text, datetime.now(UTC)))
+
+    def _queue_progress(self, application_id: str, run_id: str, fields: dict) -> None:
+        self.progress.put((application_id, run_id, fields))
         with self.progress_lock:
             if self.progress_writer is None:
                 self.progress_writer = threading.Thread(target=self._write_queued_progress, name=f"progress-{run_id}", daemon=True)
@@ -265,7 +282,12 @@ class FirestoreRunStore:
             for item in batch:
                 if item is not _FLUSH:
                     application_id, run_id, fields = item
-                    merged.setdefault((application_id, run_id), {}).update(fields)
+                    into = merged.setdefault((application_id, run_id), {})
+                    for path, value in fields.items():
+                        if _is_activity(path):
+                            into.setdefault(path, []).extend(value)  # every line is kept, in the order it happened
+                        else:
+                            into[path] = value
             for (application_id, run_id), fields in merged.items():
                 if self.lost:
                     break
@@ -278,6 +300,7 @@ class FirestoreRunStore:
 
     def _write_progress(self, application_id: str, run_id: str, fields: dict) -> None:
         run = self.db.collection(AI_RUNS).document(run_id)
+        fields = {path: ArrayUnion(value) if _is_activity(path) else value for path, value in fields.items()}  # appended, never replaced
         if not self._save_while_held(application_id, run_id, "progress", lambda transaction: transaction.update(run, fields)):
             self.lost = True
 
