@@ -348,13 +348,21 @@ function cutOffByGateway(error: unknown) {
   return error instanceof ApiError && (error.kind === 'network' || error.status === 504);
 }
 
+// A real mint waits on two chain receipts of up to 60 s each. A running log quiet for longer than this has stopped,
+// for example because al-core restarted or its last write failed. Minting again is safe: al-core's mint is idempotent.
+const MINT_LOG_STALL_MS = 5 * 60_000;
+
+function mintLogStalled(log: MintLog, now: number) {
+  const lastActivity = log.lines.at(-1)?.at ?? log.startedAt;
+  return now - (lastActivity?.getTime() ?? 0) > MINT_LOG_STALL_MS;
+}
+
 function shortTxHash(hash: string) {
   return hash.length > 14 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash;
 }
 
 // al-core's mint progress, newest last. The newest line of a running mint carries the pending dot.
-function MintProgress({ log }: { log: MintLog }) {
-  const running = log.status === 'running';
+function MintProgress({ log, running }: { log: MintLog; running: boolean }) {
   return (
     <div aria-label="Mint progress" className="mt-4" role="log">
       <ol className="space-y-2 border-l-2 border-line pl-4">
@@ -401,10 +409,15 @@ function ReadyLoanFile({ application, review, viewer }: {
   // The startedAt of a finished log that was on screen when Mint was clicked: that log is the last attempt's, not this one's.
   const [staleStart, setStaleStart] = useState<number | null>(null);
   const submitting = useRef(false);
+  // Set when the gateway cut off the last attempt: a log arriving afterwards can still say how it went.
+  const cutOff = useRef(false);
+  const [now, setNow] = useState(Date.now);
   const active = useRef(true);
   const mintLog = storedLog && (storedLog.startedAt?.getTime() ?? null) !== staleStart ? storedLog : null;
-  const latest = useRef({ application, viewer, mintLog });
-  latest.current = { application, viewer, mintLog };
+  const logRunning = mintLog?.status === 'running' && !mintLogStalled(mintLog, now);
+  const logStalled = mintLog?.status === 'running' && !logRunning;
+  const latest = useRef({ application, viewer, mintLog, logRunning });
+  latest.current = { application, viewer, mintLog, logRunning };
   const watchLog = viewer === 'underwriter' && !application.loanNote;
 
   useEffect(() => {
@@ -414,17 +427,36 @@ function ReadyLoanFile({ application, review, viewer }: {
 
   useEffect(() => (watchLog ? loanFiles.watchMintLog(application.id, setStoredLog) : undefined), [loanFiles, application.id, watchLog]);
 
+  // Re-check a running log for a stall while the page stays open, as a stalled log sends no new snapshot.
+  useEffect(() => {
+    if (mintLog?.status !== 'running') return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, [mintLog?.status]);
+
   // After a gateway cut-off only the log can say how the mint ended. The application listener brings the note in.
   useEffect(() => {
-    if (mintState !== 'following' || !mintLog || mintLog.status === 'running') return;
+    if (!mintLog) return;
+    // The cut-off came before this attempt's first log write: the error shown so far gives way to the log.
+    if (mintState === 'failed' && cutOff.current && (logRunning || mintLog.status === 'done')) {
+      submitting.current = true;
+      setMintError(null);
+      setMintState(logRunning ? 'following' : 'confirmed');
+      return;
+    }
+    if (mintState !== 'following' || logRunning) return;
     if (mintLog.status === 'done') {
       setMintState('confirmed');
       return;
     }
     submitting.current = false;
+    if (logStalled) {
+      setMintState('idle');
+      return;
+    }
     setMintError(mintLog.error ?? 'Could not mint the loan note. Please try again.');
     setMintState('failed');
-  }, [mintState, mintLog]);
+  }, [mintState, mintLog, logRunning, logStalled]);
 
   async function mint(approval?: DecisionResult) {
     const current = latest.current;
@@ -440,7 +472,9 @@ function ReadyLoanFile({ application, review, viewer }: {
     submitting.current = true;
     setMintState('pending');
     setMintError(null);
-    if (current.mintLog && current.mintLog.status !== 'running') setStaleStart(current.mintLog.startedAt?.getTime() ?? null);
+    cutOff.current = false;
+    // A finished or stalled log belongs to an earlier attempt; al-core overwrites it when this one starts.
+    if (current.mintLog && !current.logRunning) setStaleStart(current.mintLog.startedAt?.getTime() ?? null);
     try {
       await settlement.mint(current.application.id);
       if (active.current) setMintState('confirmed');
@@ -450,11 +484,16 @@ function ReadyLoanFile({ application, review, viewer }: {
         return;
       }
       const log = latest.current.mintLog;
+      if (cutOffByGateway(error) && log?.status === 'done') {
+        setMintState('confirmed');
+        return;
+      }
       if (cutOffByGateway(error) && log?.status === 'running') {
         setMintState('following');
         return;
       }
       submitting.current = false;
+      cutOff.current = cutOffByGateway(error);
       setMintError(log?.status === 'failed' && log.error ? log.error : mintFailureMessage(error));
       setMintState('failed');
     }
@@ -472,9 +511,8 @@ function ReadyLoanFile({ application, review, viewer }: {
     (application.status === 'AI Deliberated' && recorded?.status === 'Underwriter Approved' &&
       recorded.decision.outcome === 'approved');
 
-  const logRunning = mintLog?.status === 'running';
-  // A finished log only shows for the attempt on screen; a running one shows after a refresh too.
-  const showLog = mintLog !== null && mintLog.lines.length > 0 && (logRunning || mintState !== 'idle');
+  // A finished log only shows for the attempt on screen; a running or stalled one shows after a refresh too.
+  const showLog = mintLog !== null && mintLog.lines.length > 0 && (mintLog.status === 'running' || mintState !== 'idle');
 
   return (
     <>
@@ -496,7 +534,7 @@ function ReadyLoanFile({ application, review, viewer }: {
         (canMint || mintState === 'confirmed' || mintState === 'following' || logRunning) ? (
         <section aria-label="Mint loan note" className={`mt-5 ${sectionClass}`}>
           <h2 className="card-title">Mint loan note</h2>
-          {showLog ? <MintProgress log={mintLog} /> : null}
+          {showLog ? <MintProgress log={mintLog} running={logRunning} /> : null}
           {mintState === 'following' ? (
             <p aria-live="polite" className="mt-4 text-muted" role="status">Still minting, following the log</p>
           ) : mintState === 'pending' && !showLog ? (
@@ -519,6 +557,9 @@ function ReadyLoanFile({ application, review, viewer }: {
                 : mintError}
             </p>
           ) : null}
+          {logStalled && mintState === 'idle' ? (
+            <p className="mt-4 text-muted" role="status">The last mint stopped responding. Minting again is safe.</p>
+          ) : null}
           {canMint && mintState !== 'confirmed' ? (
             <button
               className="btn btn-primary mt-4"
@@ -526,7 +567,7 @@ function ReadyLoanFile({ application, review, viewer }: {
               onClick={() => void mint(recorded ?? undefined)}
               type="button"
             >
-              {mintState === 'failed' ? 'Retry mint' : 'Mint loan note'}
+              {mintState === 'failed' || logStalled ? 'Retry mint' : 'Mint loan note'}
             </button>
           ) : null}
         </section>
