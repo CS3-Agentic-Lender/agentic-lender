@@ -16,6 +16,7 @@ const call = (agent: string): AuditPackCall => ({
 const decode: ChainDecode = {
   application_id: 'app-funded',
   network: 'amoy',
+  chain_id: 80002,
   audit_registry: { hash: `0x${HASH}`, stored_at: 1793368451, transaction: { tx_hash: AUDIT_TX } },
   loan_note: {
     note: { token_id: 7, principal_cents: 27_000_000, apr_bps: 425, term_months: 360, loan_type_name: 'mortgage', minted_at: 1793368452 },
@@ -35,16 +36,18 @@ afterEach(cleanup);
 
 const unnamed: AuditPackService['userName'] = () => Promise.resolve(null);
 
-function renderPanel(chainDecode: AuditPackService['chainDecode'], userName = unnamed) {
+type Viewer = 'broker' | 'underwriter';
+
+function renderPanel(chainDecode: AuditPackService['chainDecode'], userName = unnamed, viewer: Viewer = 'underwriter') {
   render(
     <AuditPackServiceContext.Provider value={{ getAuditPack: vi.fn(), chainDecode, userName }}>
-      <ChainDecodePanel applicationId="app-funded" />
+      <ChainDecodePanel applicationId="app-funded" viewer={viewer} />
     </AuditPackServiceContext.Provider>,
   );
 }
 
-async function openPanel(chainDecode: AuditPackService['chainDecode'], userName = unnamed) {
-  renderPanel(chainDecode, userName);
+async function openPanel(chainDecode: AuditPackService['chainDecode'], userName = unnamed, viewer: Viewer = 'underwriter') {
+  renderPanel(chainDecode, userName, viewer);
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Check on the blockchain' })));
 }
 
@@ -74,6 +77,22 @@ describe('chain decode panel', () => {
     await openPanel(vi.fn().mockResolvedValue(tampered));
     expect(screen.getByText('Mismatch: the loan file no longer matches what was recorded on the blockchain')).toBeInTheDocument();
     expect(screen.getByText(/The decision record has changed since the loan note was minted/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['nothing is recorded on the blockchain', { audit_registry: { ...decode.audit_registry, hash: null } },
+      'Nothing was recorded on the blockchain for this decision.'],
+    ['an AI agent report has changed', { verification: { ...decode.verification, calls_match: false } },
+      'An AI agent report has changed since the loan note was minted.'],
+    ['the blockchain holds no loan note', { loan_note: { ...decode.loan_note, note: null } },
+      'The blockchain holds no loan note for this loan file.'],
+    ['only al-core says the record is not verified', { verification: { ...decode.verification, verified: false } },
+      'The fingerprint stored with the record does not match the record.'],
+  ])('says mismatch when %s', async (_case, change, reason) => {
+    await openPanel(vi.fn().mockResolvedValue({ ...decode, ...change }));
+    const verdict = screen.getByText(/^Mismatch/).parentElement as HTMLElement;
+    expect(verdict).toHaveTextContent(reason);
+    expect(screen.queryByText(/^Verified/)).not.toBeInTheDocument();
   });
 
   it('says the fingerprint was stored when the loan note was minted, not at sign-off', async () => {
@@ -109,7 +128,8 @@ describe('chain decode panel', () => {
     await openPanel(vi.fn().mockResolvedValue(decode));
     const note = screen.getByRole('region', { name: 'Loan note' });
 
-    expect(within(note).getByRole('heading', { name: 'Loan note #7' })).toBeInTheDocument();
+    // h3: the panel sits in the Audit pack card, whose title is an h2.
+    expect(within(note).getByRole('heading', { level: 3, name: 'Loan note #7' })).toBeInTheDocument();
     expect(row(note, 'Amount')).toHaveTextContent('€270,000');
     expect(row(note, 'Amount')).toHaveTextContent('Matches the approved loan');
     expect(row(note, 'Rate')).toHaveTextContent('4.25%');
@@ -129,9 +149,9 @@ describe('chain decode panel', () => {
     await openPanel(vi.fn().mockResolvedValue(decode));
     const record = screen.getByRole('region', { name: 'Decision record' });
 
+    expect(within(record).getByRole('heading', { level: 3, name: 'Decision record' })).toBeInTheDocument();
     expect(row(record, 'Decision')).toHaveTextContent('Approved');
     expect(row(record, 'Risk tier')).toHaveTextContent('A');
-    expect(row(record, 'Signed off by')).toHaveTextContent('underwriter1');
     expect(row(record, 'Signed off by')).toHaveTextContent('28 Nov 2026');
     expect(row(record, '4 AI agent reports included')).toHaveTextContent('Affordability, Valuation, Market, Strategist');
     expect(within(record).getByText(/any later change to the record breaks the match/)).toBeInTheDocument();
@@ -148,9 +168,20 @@ describe('chain decode panel', () => {
     expect(signedOff).not.toHaveTextContent('underwriter1');
   });
 
-  it('falls back to the underwriter id when their profile cannot be read', async () => {
+  it('says an underwriter, not their id, when their profile cannot be read', async () => {
     await openPanel(vi.fn().mockResolvedValue(decode), vi.fn().mockRejectedValue(new Error('permission-denied')));
-    expect(row(screen.getByRole('region', { name: 'Decision record' }), 'Signed off by')).toHaveTextContent('underwriter1');
+    const signedOff = row(screen.getByRole('region', { name: 'Decision record' }), 'Signed off by');
+    expect(signedOff).toHaveTextContent('An underwriter');
+    expect(signedOff).not.toHaveTextContent('underwriter1');
+  });
+
+  it('does not read the underwriter profile for a broker, who may not read it', async () => {
+    const userName = vi.fn<AuditPackService['userName']>().mockResolvedValue('Uma Nolan');
+    await openPanel(vi.fn().mockResolvedValue(decode), userName, 'broker');
+    const signedOff = row(screen.getByRole('region', { name: 'Decision record' }), 'Signed off by');
+    expect(userName).not.toHaveBeenCalled();
+    expect(signedOff).toHaveTextContent('An underwriter');
+    expect(signedOff).not.toHaveTextContent('underwriter1');
   });
 
   it('keeps the hashes behind a closed technical details toggle', async () => {
@@ -161,6 +192,7 @@ describe('chain decode panel', () => {
     expect(within(details).getByText(MINT_TX)).toBeInTheDocument();
     expect(within(details).getByText(AUDIT_TX)).toBeInTheDocument();
     expect(within(details).getAllByText(`0x${HASH}`)).toHaveLength(2);
+    expect(within(details).getByText('amoy (chain 80002)')).toBeInTheDocument();
   });
 
   it('shows no explorer link off amoy', async () => {
@@ -168,9 +200,9 @@ describe('chain decode panel', () => {
     expect(screen.queryByRole('link', { name: 'View on Polygonscan' })).not.toBeInTheDocument();
   });
 
-  it('says not available yet when al-core answers 404', async () => {
+  it('says the check is not available when al-core answers 404', async () => {
     await openPanel(vi.fn().mockRejectedValue(new ApiError('http', 'Not Found', 404)));
-    expect(screen.getByText('Not available yet.')).toBeInTheDocument();
+    expect(screen.getByText("The blockchain check isn't available for this loan file.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check on the blockchain' })).toBeInTheDocument();
   });
 

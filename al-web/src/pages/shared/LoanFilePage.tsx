@@ -604,7 +604,7 @@ function ReadyLoanFile({ application, review, viewer }: {
             note={application.loanNote}
           />
           {/* al-core serves the audit pack to underwriters and brokers only. */}
-          {viewer === 'admin' ? null : <AuditPackActions applicationId={application.id} />}
+          {viewer === 'admin' ? null : <AuditPackActions applicationId={application.id} viewer={viewer} />}
         </>
       ) : null}
       {viewer === 'underwriter' && application.status !== 'Draft' ? (

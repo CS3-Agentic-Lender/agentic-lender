@@ -6,6 +6,7 @@ import { auditPackFileName, auditPackRows, toCsv, toPdf } from '../../utils/audi
 
 interface AuditPackActionsProps {
   applicationId: string;
+  viewer: 'broker' | 'underwriter';
 }
 
 type Format = 'pdf' | 'csv';
@@ -57,7 +58,7 @@ function download(bytes: BlobPart, type: string, fileName: string) {
 
 // "Download PDF" and "Download CSV" on a loan file that has a minted note. Both files come from
 // one fetch of the audit pack.
-export function AuditPackActions({ applicationId }: AuditPackActionsProps) {
+export function AuditPackActions({ applicationId, viewer }: AuditPackActionsProps) {
   const service = useAuditPackService();
   const [pack, setPack] = useState<AuditPack | null>(null);
   const [pending, setPending] = useState(false);
@@ -143,7 +144,7 @@ export function AuditPackActions({ applicationId }: AuditPackActionsProps) {
           {summary.registryNote ? <p className="mt-2">{summary.registryNote}</p> : null}
         </div>
       ) : null}
-      <ChainDecodePanel applicationId={applicationId} />
+      <ChainDecodePanel applicationId={applicationId} viewer={viewer} />
     </section>
   );
 }

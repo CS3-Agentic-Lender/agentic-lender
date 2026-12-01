@@ -63,6 +63,7 @@ describe('audit pack service', () => {
 const decoded = {
   application_id: 'app a',
   network: 'localhost',
+  chain_id: 31337,
   audit_registry: { hash: '0xh', stored_at: 1, transaction: { tx_hash: '0xa' } },
   loan_note: {
     note: { token_id: 1, principal_cents: 100, apr_bps: 400, term_months: 12, loan_type_name: 'mortgage', minted_at: 1 },
@@ -92,6 +93,7 @@ describe('chain decode service', () => {
     { ...decoded, loan_note: { ...decoded.loan_note, transaction: null } },
     { ...decoded, loan_note: { ...decoded.loan_note, note: { token_id: 1 } } },
     { ...decoded, verification: null },
+    { ...decoded, chain_id: '31337' },
   ])('rejects an unreadable answer (%j)', async (result) => {
     const request = vi.fn<ApiClient['request']>().mockResolvedValue(result);
     await expect(createAuditPackService({ request: request as ApiClient['request'] }).chainDecode('app a'))
@@ -99,7 +101,16 @@ describe('chain decode service', () => {
   });
 
   it.each([
-    [new ApiError('http', 'no chain', 503), 'The blockchain is not set up on this server, so there is nothing to decode.'],
+    [
+      new ApiError('http', 'The blockchain is not set up on this server: AUDIT_REGISTRY_ADDRESS is not set', 503),
+      'The blockchain is not set up on this server, so there is nothing to decode.',
+    ],
+    [new ApiError('http', 'Could not reach Firebase to check the token', 503), "Couldn't reach the server. Try again."],
+    [new ApiError('http', 'The token is missing, expired or invalid', 401), 'Your session has expired. Sign in again.'],
+    [
+      new ApiError('http', 'An audit pack is available once the loan note is minted; this application is Underwriter Approved', 409),
+      "The decision record for this loan note isn't stored yet, so there is nothing to check.",
+    ],
     [new ApiError('http', 'the chain could not be read: ConnectionError', 502), 'The chain could not be read: ConnectionError.'],
     [new ApiError('network', 'offline'), 'Could not reach the server. Check your connection and try again.'],
     [new Error('boom'), 'Could not read the chain. Please try again.'],
