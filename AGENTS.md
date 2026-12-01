@@ -84,7 +84,7 @@ At the end of the sprint, the burndown chart and the list of finished and unfini
 
 ### Check before writing any code
 
-An agent asked to build something runs these two checks first, in order, and **stops** if either fails. The no-ticket exceptions under [Before starting](#before-starting) skip both checks.
+An agent asked to build something runs these two checks first, in order, and **stops** if either fails. The no-ticket exceptions under [Before starting](#before-starting), including all work after Sprint 3, skip both checks.
 
 1. **A ticket exists**, and `getJiraIssue` returns it.
 2. **The ticket is assigned to the person asking.** Check `assignee` against `atlassianUserInfo`.
@@ -211,6 +211,8 @@ Work on a Subtask uses the **Subtask's** key, not its parent Story's.
 3. Branch from up-to-date `main`: `git fetch origin && git switch -c <branch> origin/main`.
 
 **Exception: small changes to the agent rules and docs need no ticket.** Wording fixes in `AGENTS.md`, `docs/agents/` and the READMEs skip the ticket check, the sprint check and the branch format above. Use a branch named `docs/short-description` and a commit and PR title with no `AL-` key anywhere, so Jira cannot link the change to an unrelated ticket. Anything else that changes code, or a rule the team has not agreed, still needs a ticket.
+
+**After Sprint 3 (1 Dec 2026 until the 4 Jan 2027 demo): no tickets.** The sprints are over. What is left before the demo is bug fixes and the small additions the supervisor asks for, not new features or overhauls. This work needs no Jira ticket and skips the ticket and sprint checks. Each change goes on a `fix/short-description` branch with no `AL-` key anywhere, one change per branch and per PR, into `main`, with tests and a teammate's review as usual. Any of us may fix any subsystem; `CODEOWNERS` still requests that subsystem's owner as reviewer, and a change spanning two subsystems is split into one PR per subsystem, each safe to merge on its own. Anything bigger than a fix or a small addition is raised in `#dev` before it is started.
 
 **Exception: small bug fixes need no ticket.** A fault you come across while working (a wrong timeout, a crash, a missed case) can be fixed straight away in your own subsystem without a Jira ticket. Use a branch named `fix/short-description`, one fix per branch, and a commit and PR title with no `AL-` key anywhere (see [Formats](#formats)). It still gets its own PR, tests and a teammate's review like any other change. Because no ticket means it won't show on the board, list it under "Fixes without a ticket" on your sprint summary page so it counts towards your work.
 
