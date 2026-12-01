@@ -35,7 +35,7 @@ export function MessagesPage() {
           <section aria-busy="true" className="mt-8">
             <p aria-live="polite" className="sr-only" role="status">Loading your clients…</p>
             {/* The thread list beside the reading pane, as they will sit once the clients arrive. */}
-            <div aria-hidden="true" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div aria-hidden="true" className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
               <div className="divide-y divide-line rounded-2xl border border-line bg-surface">
                 {['w-40', 'w-32', 'w-44', 'w-36'].map((width) => (
                   <div className="p-4" key={width}>
@@ -55,7 +55,7 @@ export function MessagesPage() {
         ) : rows.length === 0 ? (
           <p className="mt-8 text-muted">No client threads yet. A thread opens when an application is submitted.</p>
         ) : (
-          <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <ul aria-label="Threads" className="divide-y divide-line rounded-2xl border border-line bg-surface">
               {rows.map((row) => (
                 <li key={row.applicationId}>
