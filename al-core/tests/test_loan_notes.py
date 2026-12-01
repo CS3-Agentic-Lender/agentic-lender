@@ -180,6 +180,30 @@ def test_a_note_that_is_already_on_the_chain_is_returned_and_nothing_is_sent():
     assert contract.logs_asked == {"applicationRef": bytes.fromhex(audit.application_ref("app-approved"))}
 
 
+def steps_of(client):
+    seen = []
+    client.mint("app-approved", TERMS, lambda step, text, tx_hash=None: seen.append((step, text, tx_hash)))
+    return seen
+
+
+def test_a_new_note_reports_it_was_sent_with_its_transaction_and_then_its_token_id():
+    assert steps_of(notes()) == [
+        ("note_sent", "Loan note mint sent", "0x" + TX), ("note_confirmed", "Loan note minted: token 7", None),
+    ]
+
+
+def test_a_note_already_on_the_chain_reports_that_with_its_token_id():
+    contract = FakeContract(token=5, note=on_chain(), logs=[{"transactionHash": bytes.fromhex(TX)}])
+    assert steps_of(notes(contract)) == [("note_already_minted", "Loan note already on the chain: token 5", "0x" + TX)]
+
+
+def test_a_rejected_note_reports_it_was_sent_but_never_confirmed():
+    seen = []
+    with pytest.raises(ChainError, match="rejected"):
+        notes(status=0).mint("app-approved", TERMS, lambda step, text, tx_hash=None: seen.append(step))
+    assert seen == ["note_sent"]
+
+
 def test_a_note_on_the_chain_with_other_terms_is_an_error_not_a_silent_match():
     other = NoteTerms(TERMS.principal_cents + 100, TERMS.apr_bps, TERMS.term_months, "mortgage", BORROWER)
     contract = FakeContract(token=5, note=on_chain(other), logs=[{"transactionHash": bytes.fromhex(TX)}])

@@ -79,8 +79,10 @@ class FakeRegistry:
             raise self.lookup_error
         return self.found
 
-    def store(self, application_id, audit_hash):
+    def store(self, application_id, audit_hash, on_step=None):
         self.calls.append((application_id, audit_hash))
+        if on_step:
+            on_step("audit_sent", "sent", self.result.tx_hash)
         if self.error:
             raise self.error
         return self.result
@@ -113,6 +115,13 @@ def test_anchoring_builds_saves_and_registers_the_seeded_record(world):
 def test_the_record_is_saved_with_its_hash_where_the_rules_let_staff_read_it(world):
     audit_store.anchor("app-funded", FakeRegistry())
     assert world.store["applications/app-funded/audit/record"] == {**FUNDED["record"], "auditHash": FUNDED["hash"]}
+
+
+def test_anchoring_reports_the_short_hash_then_hands_the_steps_to_the_registry(world):
+    seen = []
+    audit_store.anchor("app-funded", FakeRegistry(), lambda step, text, tx_hash=None: seen.append((step, text)))
+    assert [step for step, _ in seen] == ["audit_hashed", "audit_sent"]
+    assert FUNDED["hash"][:12] in seen[0][1]
 
 
 def test_the_saved_record_hashes_to_its_own_audit_hash_when_read_back(world):
