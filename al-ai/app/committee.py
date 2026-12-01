@@ -25,7 +25,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
 from app import affordability_agent as aa
-from app import call_log, committee_input, dti_review, official_rates, policy_gate, rates, retry_policy, run_log, serper, valuation_endpoint, valuation_model
+from app import activity, call_log, committee_input, dti_review, official_rates, policy_gate, rates, retry_policy, run_log, serper, valuation_endpoint, valuation_model
 from app import market_agent as ma
 from app import strategist_agent as sa
 from app import valuation_agent as va
@@ -51,7 +51,8 @@ class StepFailed(Exception):
 
 class RunStore(Protocol):
     """`save` keeps the finished record. A store may also have `save_step(application_id, run_id, step, result)`, told each
-    step's start (result None) and end (the step's result) as the run goes; the Firestore store has it (AL-345), others do not."""
+    step's start (result None) and end (the step's result) as the run goes; the Firestore store has it (AL-345), others do not.
+    It may also have `save_activity(application_id, run_id, step, text)`, told each line of a step's activity trail (app/activity.py)."""
 
     def save(self, record: dict) -> None: ...
 
@@ -154,9 +155,22 @@ def _progress(store: RunStore) -> Callable[..., None]:
     return tell
 
 
-def _node(name: str, work: Callable[[State], dict], budget: retry_policy.Budget, agent: config.AgentModel | None, progress: Callable[..., None]):
+def _activity(store: RunStore) -> Callable[[State, str], activity.Sink | None]:
+    """The sink for one step's activity trail: the store's `save_activity`, or None for a store without it."""
+    save_activity = getattr(store, "save_activity", None)
+
+    def sink(state: State, name: str) -> activity.Sink | None:
+        if save_activity is None:
+            return None
+        return lambda text: save_activity(state["application_id"], state["run_id"], name, text)
+
+    return sink
+
+
+def _node(name: str, work: Callable[[State], dict], budget: retry_policy.Budget, agent: config.AgentModel | None, progress: Callable[..., None], trail: Callable[[State, str], activity.Sink | None]):
     """Wrap a step: skip it once an earlier step has failed or the run's time is up, and turn StepFailed into a failure on the record.
-    The start and end of each step that runs is one run_log line, and is told to the store as progress."""
+    The start and end of each step that runs is one run_log line, and is told to the store as progress. While it runs, its
+    activity lines go to the store too, ending with how long it took and, if it failed, why."""
 
     def attempt(state: State) -> dict:
         if budget.remaining() <= 0:
@@ -176,9 +190,13 @@ def _node(name: str, work: Callable[[State], dict], budget: retry_policy.Budget,
         started = time.monotonic()
         run_log.step_started(state, name, agent)
         progress(state, name)
-        update = attempt(state)
-        run_log.step_ended(state, name, update, time.monotonic() - started)
-        progress(state, name, update["steps"][name])
+        with activity.for_step(trail(state, name)):
+            update = attempt(state)
+            took = time.monotonic() - started
+            result = update["steps"][name]
+            activity.note(f"Done in {took:.1f} s" if result["ok"] else f"Failed after {took:.1f} s: {activity.failure_reason(result)}")
+        run_log.step_ended(state, name, update, took)
+        progress(state, name, result)
         return update
 
     return run
@@ -191,12 +209,15 @@ def _llm_result(name: str, result: va.AgentResult, extra: dict | None = None) ->
     evidence = {"provider": last["provider"], "model": last["model"], "prompt_version": last["prompt_version"], "attempts": result.attempts}
     if not result.ok:
         raise StepFailed(result.failure_reason or "the step failed", evidence)
+    reply = result.reply
+    activity.note(f"Vote: {reply['recommendation']}" + (f", rating {reply['rating']}" if reply.get("rating") else ""))
     return {"steps": {name: {"ok": True, "output": result.reply, **evidence, **(extra or {})}}}
 
 
 def build_graph(deps: Deps):
     budget = retry_policy.Budget(deps.budget_s, deps.clock)  # one per run: the graph is built once for each run
     progress = _progress(deps.store)
+    trail = _activity(deps.store)
 
     def ids(state: State) -> dict:
         """The three IDs every logged call carries, under the names the AI call log reads."""
@@ -210,6 +231,7 @@ def build_graph(deps: Deps):
             raise StepFailed(f"the application is not valid: {committee_input.problems(exc)}")
         if not application.broker_id:  # every call is logged against a broker, so a run without one never starts
             raise StepFailed("the application has no brokerId, so the run cannot be logged against a broker")
+        activity.note(f"Application file checked: {application.loan_type}, {application.property.county}")
         return {"inputs": application, "steps": {"validate": {"ok": True, "output": {"loan_type": application.loan_type}}}}
 
     def valuation_model_step(state: State) -> dict:
@@ -229,6 +251,7 @@ def build_graph(deps: Deps):
                 raise StepFailed(f"the valuation model call could not be logged: {exc}")
         if error:
             raise StepFailed(error)
+        activity.note(f"Valuation model {response.model_version}: estimate €{response.estimate_eur:,.0f}")
         save_valuation = getattr(deps.store, "save_valuation", None)  # the Firestore store has it; the file store and test stores do not
         if save_valuation is not None:  # saved now, so the estimate is shown even if a later step fails the run
             try:
@@ -245,6 +268,8 @@ def build_graph(deps: Deps):
             run_rates = official_rates.load(deps.get_rate, deps.today or date.today().isoformat())
         except rates.RateUnavailable as exc:
             raise StepFailed(str(exc))
+        figures = run_rates.official.figures
+        activity.note(f"ECB rates read: main refinancing {figures['ecb_main_refinancing_rate_pct']:g}%, Irish new mortgages {figures['ie_new_mortgage_rate_pct']:g}% ({run_rates.benchmark_rate_month})")
         got = ma.get_report(
             run_rates.official, store=deps.report_store, run_id=state["run_id"], today=deps.today, agent=deps.agent("market"),
             search=deps.search, transport=deps.transport, env=deps.env, sleep=deps.sleep, budget=budget, context=ids(state),
@@ -254,6 +279,7 @@ def build_graph(deps: Deps):
         if not got.ok:
             raise StepFailed(got.failure_reason or "the market report failed", evidence)
         report = got.report
+        activity.note(f"Outlook: {report['outlook']}")
         return {"rates": run_rates, "steps": {"market": {
             "ok": True, "output": report, "report_id": report["report_id"], "reused_report_id": got.reused_report_id,
             "provider": report["provider"], "model": report["model"], "prompt_version": report["prompt_version"], **evidence,
@@ -295,6 +321,9 @@ def build_graph(deps: Deps):
             )
         except ValueError as exc:
             raise StepFailed(f"the figures could not be worked out: {exc}")
+        rules = "LTI_CAP, CLTV_CAP" if heloc else "LTI_CAP, LTV_CAP"
+        activity.note(f"Repayments worked out at the {state['rates'].benchmark_rate_pct:g}% benchmark rate")
+        activity.note(f"Policy rules {rules} checked: " + (f"broken {', '.join(breaches)}" if breaches else "none broken"))
         save_dti_breakdown = getattr(deps.store, "save_dti_breakdown", None)  # the Firestore store has it; the file store and test stores do not
         if save_dti_breakdown is not None:  # saved now, with the run's rate, so the figures are shown even if a later step fails the run
             try:
@@ -344,6 +373,7 @@ def build_graph(deps: Deps):
             )
         except ValueError as exc:
             raise StepFailed(f"the policy gate refused its inputs: {exc}")
+        activity.note(f"Policy gate kept {result.original}" if result.effective == result.original else f"Policy gate moved {result.original} to {result.effective}")
         output = {**dataclasses.asdict(result), "conditions": list(result.conditions), "breaches": list(result.breaches)}
         return {"steps": {"policy_gate": {"ok": True, "output": output}}}
 
@@ -360,7 +390,7 @@ def build_graph(deps: Deps):
         ("validate", validate), ("valuation_model", valuation_model_step), ("market", market), ("calculations", calculations),
         ("affordability", affordability), ("valuation_agent", valuation_agent), ("strategist", strategist), ("policy_gate", gate),
     ):
-        graph.add_node(name, _node(name, work, budget, _configured_agent(deps, name), progress))
+        graph.add_node(name, _node(name, work, budget, _configured_agent(deps, name), progress, trail))
     graph.add_node("save", save)
 
     graph.add_edge(START, "validate")

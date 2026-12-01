@@ -23,7 +23,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable, Protocol
 
-from app import agent_loop, call_log, retry_policy, serper
+from app import activity, agent_loop, call_log, retry_policy, serper
 from app import valuation_agent as va
 from app.llm import clients, config
 
@@ -296,16 +296,20 @@ def get_report(
                 record.reused(context or {}, stored)
             except Exception as exc:
                 return MarketResult(False, None, None, f"the reused report could not be logged: {exc}")
+        activity.note(f"Reusing today's Market & Macro report {stored['report_id']}: no new search or model call")
         return MarketResult(True, stored, stored["report_id"], None)
 
     results, searches = [], []
     for query in QUERIES:
+        activity.note(f"Searching the web: {query}")
         try:
             extra = {"record": record.search} if record is not None else {}
             results.append(search(query, run_id=run_id, prompt_version=PROMPT_VERSION, num=RESULTS_PER_QUERY, transport=transport, env=env, context=context, **extra))
             searches.append({"query": query, **(context or {}), "outcome": "ok", "links": [h.link for h in results[-1].hits]})
+            activity.note(f"{len(results[-1].hits)} search results")
         except clients.LlmError as exc:  # no search means no report: nothing is made up
             searches.append({"query": query, **(context or {}), "outcome": "error", "error": str(exc)})
+            activity.note(f"Search failed: {activity.short_reason(str(exc))}")
             return MarketResult(False, None, None, f"search failed: {exc}", searches=searches)
     facts = build_facts(official, results, today=today)
     if not facts["search_results"]:
