@@ -143,6 +143,32 @@ def test_the_same_hash_again_sends_nothing():
     assert reg.w3.eth.sent == []
 
 
+def steps_of(call):
+    seen = []
+    call(lambda step, text, tx_hash=None: seen.append((step, tx_hash)))
+    return seen
+
+
+def test_a_new_hash_reports_it_was_sent_with_its_transaction_and_then_confirmed():
+    reg = registry()
+    assert steps_of(lambda on_step: reg.store("app-funded", HASH, on_step)) == [
+        ("audit_sent", "0x" + "ab" * 32), ("audit_confirmed", None),
+    ]
+
+
+def test_a_hash_already_stored_reports_that_and_nothing_sent():
+    reg = registry(record=(bytes.fromhex(HASH), 1793368451))
+    assert steps_of(lambda on_step: reg.store("app-funded", HASH, on_step)) == [("audit_already_anchored", None)]
+
+
+def test_a_rejected_hash_reports_it_was_sent_but_never_confirmed():
+    reg = registry(status=0)
+    seen = []
+    with pytest.raises(ChainError, match="rejected"):
+        reg.store("app-funded", HASH, lambda step, text, tx_hash=None: seen.append(step))
+    assert seen == ["audit_sent"]
+
+
 def test_a_different_hash_for_an_application_that_has_one_is_an_error_and_sends_nothing():
     reg = registry(record=(bytes.fromhex(HASH), 1793368451))
     with pytest.raises(ChainError, match="different audit hash"):
