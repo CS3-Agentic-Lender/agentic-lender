@@ -110,6 +110,11 @@ def audit_pack(application_id: str, user: dict = Depends(require_role("underwrit
     An underwriter can read any; a broker only an application assigned to them (anything else is 404). 409 until the loan
     note is minted, since the audit record is made then.
     """
+    return build(application_id, user)
+
+
+def build(application_id: str, user: dict) -> dict:
+    """The audit pack as a dict, with the route's 404 and 409. The chain decode (app/chain_decode.py) starts from it too."""
     ref = db().collection("applications").document(application_id)
     snap = ref.get()
     if not snap.exists or (user.get("role") == "broker" and snap.to_dict().get("brokerId") != user["uid"]):

@@ -25,7 +25,9 @@ from web3.exceptions import ContractLogicError, Web3Exception
 from web3.logs import DISCARD
 
 from app.audit import application_ref
-from app.chain import DEFAULT_RPC_URL, DEPLOYMENTS, RECEIPT_TIMEOUT_S, ChainError, NotConfigured, connect, find_logs, start_block
+from app.chain import (
+    DEFAULT_RPC_URL, DEPLOYMENTS, RECEIPT_TIMEOUT_S, ChainError, NotConfigured, Step, connect, find_logs, no_step, start_block,
+)
 
 LOAN_TYPES = {"mortgage": 0, "heloc": 1}  # the contract's LoanType enum
 
@@ -76,6 +78,14 @@ ABI = [
             {"name": "loanType", "type": "uint8", "indexed": False},
         ],
     },
+    {  # ERC-721's own, emitted by every mint: read only to decode a mint's receipt
+        "type": "event", "name": "Transfer", "anonymous": False,
+        "inputs": [
+            {"name": "from", "type": "address", "indexed": True},
+            {"name": "to", "type": "address", "indexed": True},
+            {"name": "tokenId", "type": "uint256", "indexed": True},
+        ],
+    },
 ]
 
 
@@ -108,6 +118,24 @@ class Closed:
 
 
 STATUS_CLOSED = 2  # the contract's Status enum: None 0, Active 1, Closed 2
+STATUS_NAMES = {0: "none", 1: "active", 2: "closed"}
+
+
+@dataclass(frozen=True)
+class OnChainNote:
+    """A note as the contract's noteOf returns it now, field by field."""
+    token_id: int
+    application_ref: str  # 0x-hex
+    borrower_ref: str  # 0x-hex
+    principal_cents: int
+    apr_bps: int
+    term_months: int
+    loan_type: int  # the LoanType enum: 0 mortgage, 1 heloc
+    loan_type_name: str
+    status: int  # the Status enum: 1 active, 2 closed
+    status_name: str
+    minted_at: int  # seconds since 1970, the mint block's time
+    closed_at: int  # 0 until it is closed
 
 
 def borrower_ref(uid: str, salt: str) -> str:
@@ -144,12 +172,12 @@ class LoanNotes:
                 raise NotConfigured(f"LOAN_NOTE_ADDRESS is not set and {path.name} has no LoanNote address") from None
         return cls(connect(env.get("CHAIN_RPC_URL", DEFAULT_RPC_URL)), address, key, network, start_block(env, network))
 
-    def mint(self, application_id: str, terms: NoteTerms) -> Minted:
+    def mint(self, application_id: str, terms: NoteTerms, on_step: Step = no_step) -> Minted:
         """Mint the application's note, or return the one that is already there. A note with other terms is an error."""
         ref = bytes.fromhex(application_ref(application_id))
         existing = self._token_of(ref)
         if existing:
-            return self._found(ref, existing, terms)
+            return self._found(ref, existing, terms, on_step)
 
         args = (
             ref, bytes.fromhex(terms.borrower_ref), terms.principal_cents, terms.apr_bps, terms.term_months,
@@ -162,11 +190,13 @@ class LoanNotes:
             )
             signed = self.account.sign_transaction(tx)
             tx_hash = self.w3.eth.send_raw_transaction(signed.raw_transaction)
+            sent = "0x" + tx_hash.hex().removeprefix("0x")
+            on_step("note_sent", "Loan note mint sent", sent)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=RECEIPT_TIMEOUT_S)
         except ContractLogicError as exc:
             reason = str(getattr(exc, "message", None) or exc)[:200]
             if "AlreadyMinted" in reason:  # another request minted it between the check above and this send
-                return self._found(ref, self._token_of(ref), terms)
+                return self._found(ref, self._token_of(ref), terms, on_step)
             raise ChainError(f"the chain refused the loan note: {reason}") from None
         except (Web3Exception, OSError) as exc:
             raise ChainError(f"the loan note could not be minted: {type(exc).__name__}") from None
@@ -177,7 +207,9 @@ class LoanNotes:
             (event,) = self.contract.events.NoteMinted().process_receipt(receipt, errors=DISCARD)
         except (ValueError, Web3Exception):
             raise ChainError("the loan note was minted but its token id could not be read from the receipt") from None
-        return Minted(int(event["args"]["tokenId"]), "0x" + tx_hash.hex().removeprefix("0x"), self.address, already_minted=False, network=self.network)
+        token_id = int(event["args"]["tokenId"])
+        on_step("note_confirmed", f"Loan note minted: token {token_id}")
+        return Minted(token_id, sent, self.address, already_minted=False, network=self.network)
 
     def close(self, application_id: str) -> Closed:
         """Close the application's note, or return the close that already happened. There must be a note to close.
@@ -213,6 +245,21 @@ class LoanNotes:
             already_closed=False, network=self.network,
         )
 
+    def read_note(self, application_id: str) -> OnChainNote | None:
+        """The application's note read live from the contract (tokenOfApplication, then noteOf), or None if it has none."""
+        token_id = self._token_of(bytes.fromhex(application_ref(application_id)))
+        if not token_id:
+            return None
+        note = self._note(token_id)
+        loan_names = {code: name for name, code in LOAN_TYPES.items()}
+        return OnChainNote(
+            token_id=token_id, application_ref="0x" + bytes(note[0]).hex(), borrower_ref="0x" + bytes(note[1]).hex(),
+            principal_cents=int(note[2]), apr_bps=int(note[3]), term_months=int(note[4]),
+            loan_type=int(note[5]), loan_type_name=loan_names.get(int(note[5]), "unknown"),
+            status=int(note[6]), status_name=STATUS_NAMES.get(int(note[6]), "unknown"),
+            minted_at=int(note[7]), closed_at=int(note[8]),
+        )
+
     def _note(self, token_id: int):
         try:
             return self.contract.functions.noteOf(token_id).call()
@@ -243,7 +290,7 @@ class LoanNotes:
         except (ContractLogicError, Web3Exception, OSError) as exc:
             raise ChainError(f"the chain could not be read: {type(exc).__name__}") from None
 
-    def _found(self, ref: bytes, token_id: int, terms: NoteTerms) -> Minted:
+    def _found(self, ref: bytes, token_id: int, terms: NoteTerms, on_step: Step) -> Minted:
         """The note already on the chain for this application, after checking it is the one these terms describe."""
         try:
             note = self.contract.functions.noteOf(token_id).call()
@@ -256,4 +303,6 @@ class LoanNotes:
             raise ChainError("a loan note with different terms already exists for this application")
         if not events:
             raise ChainError("the loan note exists but the transaction that minted it could not be found")
-        return Minted(token_id, "0x" + events[0]["transactionHash"].hex().removeprefix("0x"), self.address, already_minted=True, network=self.network)
+        tx_hash = "0x" + events[0]["transactionHash"].hex().removeprefix("0x")
+        on_step("note_already_minted", f"Loan note already on the chain: token {token_id}", tx_hash)
+        return Minted(token_id, tx_hash, self.address, already_minted=True, network=self.network)
