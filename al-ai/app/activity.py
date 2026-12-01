@@ -61,6 +61,15 @@ def provider_error_line(provider: str, error: str | None) -> str:
     return f"{provider} error: {short_reason(error)}"
 
 
+def failure_reason(step: dict) -> str:
+    """The reason on a failed step's last trail line. A step that ran out of retries on rejected replies gets a fixed reason:
+    the rejection message can quote the model's own words, and brokers can read the trail."""
+    attempts = step.get("attempts") or []
+    if attempts and attempts[-1].get("outcome") == "invalid_reply":
+        return "the reply didn't match the expected format"
+    return short_reason(step.get("error"))
+
+
 def short_reason(error: str | None) -> str:
     """An error as a few plain words for the trail, which brokers can read: the HTTP status when there is one, otherwise the
     first line up to its first colon, so a provider's body or a quoted reply never reaches it. The whole error stays in ai_calls

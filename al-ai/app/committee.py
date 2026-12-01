@@ -194,7 +194,7 @@ def _node(name: str, work: Callable[[State], dict], budget: retry_policy.Budget,
             update = attempt(state)
             took = time.monotonic() - started
             result = update["steps"][name]
-            activity.note(f"Done in {took:.1f} s" if result["ok"] else f"Failed after {took:.1f} s: {activity.short_reason(result['error'])}")
+            activity.note(f"Done in {took:.1f} s" if result["ok"] else f"Failed after {took:.1f} s: {activity.failure_reason(result)}")
         run_log.step_ended(state, name, update, took)
         progress(state, name, result)
         return update

@@ -140,3 +140,12 @@ def test_a_reason_without_a_status_keeps_only_its_first_words():
 def test_a_reason_cut_inside_brackets_drops_the_open_bracket():
     assert activity.short_reason("the ECB could not be reached (URLError: <urlopen error timed out>)") == "the ECB could not be reached"
     assert activity.short_reason("model busy (retry later)") == "model busy (retry later)"
+
+
+def test_a_step_that_runs_out_of_rejected_replies_never_quotes_the_model():
+    planted = {**tc.AFFORDABILITY, "concerns": ["PLANTED Ann Lee earns 987654 a year"]}
+    record, _, store = tc.go(tc.MORTGAGE, tc.Providers(ollama=planted), store=TrailStore())
+    assert record["failed_step"] == "affordability"
+    lines = store.trail("affordability")
+    assert not any("PLANTED" in line or "987654" in line for line in lines)
+    assert shape(lines)[-1] == "Failed after N s: the reply didn't match the expected format"
