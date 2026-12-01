@@ -20,6 +20,7 @@ Version 0.2 (draft for team confirmation). Follows the API design doc (AL-199).
 | `applications/{id}` | The borrower, the assigned broker, underwriters, admins | al-core, al-ai | Status, loan terms, results, decision, loan note |
 | `applications/{id}/review/underwriting` | The assigned broker, underwriters, admins | al-ai | Risk tier, DTI breakdown, valuation detail |
 | `applications/{id}/audit/record` | The assigned broker, underwriters, admins | al-core (at mint) | The record behind the on-chain audit hash |
+| `applications/{id}/audit/mintLog` | The assigned broker, underwriters, admins | al-core (during each mint attempt) | The latest mint attempt's progress, for the portal to show live |
 | `applications/{id}/messages/{messageId}` | The borrower, the assigned broker, underwriters, admins | al-core | The message thread |
 | `applications/{id}/readState/{uid}` | That person only | al-core | When that person last opened the thread |
 | `ai_runs/{runId}` | The assigned broker, underwriters, admins | al-ai | One record per committee run |
@@ -214,6 +215,19 @@ The one function that does this is `audit_hash(record)` in `al-core/app/audit.py
 | `signedOffAt` | string | UTC with milliseconds and Z (see the timestamp rule above), so the hash is reproducible |
 | `aiCalls` | array | Each item: `id` and `sha256` of that `ai_calls` document |
 | `auditHash` | string | The SHA-256 stored on chain |
+
+## applications/{id}/audit/mintLog
+
+The progress of the latest mint attempt, written by `POST /core/applications/{id}/mint` while it runs so the portal can show each step as it happens (`onSnapshot`). Each attempt that gets past the status check replaces the document with `status: running` and one `started` line, then appends a line at each real point it reaches, then sets `done` or `failed`. An application that is already Funded, or isn't Underwriter Approved, writes nothing. It is only a display: a write to it that fails is logged and the mint carries on, and nothing reads it back. It is a separate document, not fields on the application, because a write to the application would change its update time and make the mint's guarded write refuse. It is under `audit/`, so the `audit/{docId}` rule covers it, and no client writes it.
+
+| Field | Type | Notes |
+|---|---|---|
+| `status` | string | `running`, `done` or `failed` |
+| `startedAt` | timestamp | When this attempt started (a server timestamp) |
+| `lines` | array | Each item: `at` (UTC ISO-8601 string with milliseconds and Z), `step`, `text`, and `txHash` on the lines that have a transaction |
+| `error` | string | Only when `failed`: the same message the API answered with |
+
+Steps, in the order they happen; each attempt has only those that apply. `started`; `audit_hashed` (the text has the first 12 characters of the audit hash); `audit_sent` (with `txHash`) then `audit_confirmed`, or `audit_already_anchored` on a retry; `note_sent` (with `txHash`) then `note_confirmed` (the text has the token id), or `note_already_minted` on a retry (the text has the token id, with the found `txHash`); `funded` when the application is Funded; `failed` (the text is the error) when the attempt stops.
 
 ## applications/{id}/messages/{messageId}
 
