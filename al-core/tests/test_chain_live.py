@@ -139,3 +139,31 @@ def test_the_terms_of_a_note_match_what_the_contract_returns_for_its_token():
     assert (on_chain[2], on_chain[3], on_chain[4], on_chain[5]) == (6_000_000, 400, 180, LOAN_TYPES["heloc"])
     assert bytes(on_chain[1]).hex() == terms.borrower_ref
     assert minted.network == (os.getenv("CHAIN_NETWORK") or "localhost")
+
+
+def test_both_transactions_decode_from_the_chain_as_they_were_sent():
+    from app.chain import decode_transaction
+    from app.loan_notes import LoanNotes, NoteTerms, borrower_ref
+
+    registry, notes = AuditRegistry.from_env(), LoanNotes.from_env()
+    application_id = f"live-{uuid.uuid4()}"
+    audit_hash = audit.audit_hash({"applicationId": application_id, "n": 1})
+    stored = registry.store(application_id, audit_hash)
+    terms = NoteTerms(27_000_000, 425, 360, "mortgage", borrower_ref("borrower1", "live-salt"))
+    minted = notes.mint(application_id, terms)
+    ref = "0x" + audit.application_ref(application_id)
+
+    store = decode_transaction(registry.w3, registry.contract, stored.tx_hash)
+    assert store.function == "store(bytes32,bytes32)" and store.status == 1 and store.block_timestamp > 0
+    assert {arg.name: arg.value for arg in store.args} == {"applicationRef": ref, "hash": "0x" + audit_hash}
+    assert [event.name for event in store.events] == ["HashStored"]
+
+    mint = decode_transaction(notes.w3, notes.contract, minted.tx_hash)
+    assert {arg.name: arg.value for arg in mint.args} == {
+        "applicationRef": ref, "borrowerRef": "0x" + terms.borrower_ref, "principalCents": 27_000_000, "aprBps": 425,
+        "termMonths": 360, "loanType": 0,
+    }
+    assert [event.name for event in mint.events] == ["Transfer", "NoteMinted"]
+
+    note = notes.read_note(application_id)
+    assert (note.token_id, note.application_ref, note.principal_cents, note.status_name) == (minted.token_id, ref, 27_000_000, "active")
