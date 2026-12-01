@@ -6,24 +6,25 @@ export interface InboxThread {
   clientName: string | null;
   unread: number;
   last: ThreadMessage | null;
-  loaded: boolean;
+  status: 'loading' | 'loaded' | 'failed';
 }
 
 // One thread per application the broker can read (the client list already leaves out Drafts).
 export function inboxThreads(
   clients: BrokerClient[],
   threads: ReadonlyMap<string, ThreadSnapshot>,
+  failed: ReadonlySet<string>,
   uid: string,
 ): InboxThread[] {
   return clients.flatMap((client) =>
     client.applications.map((application) => {
-      const thread = threads.get(application.id);
+      const thread = failed.has(application.id) ? undefined : threads.get(application.id);
       return {
         applicationId: application.id,
         clientName: clientName(client),
         unread: thread ? unreadCount(thread, uid) : 0,
         last: thread ? lastMessage(thread) : null,
-        loaded: thread !== undefined,
+        status: failed.has(application.id) ? 'failed' : thread ? 'loaded' : 'loading',
       };
     }),
   );
