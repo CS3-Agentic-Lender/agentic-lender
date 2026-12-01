@@ -124,7 +124,7 @@ export function ReviewsPanel({ state, nameOf }: { state: LiveState<Review>; name
                 {formatDate(review.updatedAt)}
               </time>
             </div>
-            <p className="mt-3 leading-7 break-words whitespace-pre-line">
+            <p className="mt-3 leading-7 wrap-anywhere whitespace-pre-line">
               {review.comment ?? <span className="text-muted">No comment</span>}
             </p>
             <p className="mt-4 text-sm font-semibold break-words">{nameOf(review.uid)}</p>
