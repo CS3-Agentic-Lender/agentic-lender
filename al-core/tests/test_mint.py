@@ -24,11 +24,13 @@ class FakeNotes:
     def __init__(self, calls, error=None):
         self.calls, self.error, self.terms = calls, error, []
 
-    def mint(self, application_id, terms):
+    def mint(self, application_id, terms, on_step):
         self.calls.append("mint")
         self.terms.append((application_id, terms))
         if self.error:
             raise self.error
+        on_step("note_sent", "Loan note mint sent", MINT_TX)
+        on_step("note_confirmed", "Loan note minted: token 12")
         return Minted(token_id=12, tx_hash=MINT_TX, contract_address=CONTRACT, already_minted=False, network=self.network)
 
 
@@ -50,10 +52,13 @@ def approved(fake, monkeypatch):
     fake["calls"], fake["anchor_error"] = calls, None
     fake["notes"] = FakeNotes(calls)
 
-    def anchor(application_id, registry):
+    def anchor(application_id, registry, on_step):
         calls.append("anchor")
         if fake["anchor_error"]:
             raise fake["anchor_error"]
+        on_step("audit_hashed", f"Audit record built and hashed: {AUDIT_HASH[:12]}")
+        on_step("audit_sent", "Audit hash sent to the registry", AUDIT_TX)
+        on_step("audit_confirmed", "Audit hash confirmed on the chain")
         return Anchored(record={}, audit_hash=AUDIT_HASH, tx_hash=AUDIT_TX, already_stored=False)
 
     monkeypatch.setattr(audit_store, "anchor", anchor)
@@ -260,8 +265,8 @@ def test_a_second_call_that_loses_the_race_returns_the_note_the_first_saved(appr
     note = {"tokenId": "12", "contractAddress": CONTRACT, "txHash": MINT_TX, "auditHash": AUDIT_HASH, "mintedAt": LATER}
 
     class Racing(FakeNotes):
-        def mint(self, application_id, terms):
-            minted = super().mint(application_id, terms)
+        def mint(self, application_id, terms, on_step):
+            minted = super().mint(application_id, terms, on_step)
             doc(approved).update({"status": "Funded", "loanNote": note})  # the other request finished while this one waited
             return minted
 
@@ -321,3 +326,100 @@ def test_a_term_over_forty_years_is_409(approved):
 def test_a_rate_outside_zero_to_a_hundred_percent_is_409(approved, apr):
     doc(approved)["aprPct"] = apr
     assert do_mint().status_code == 409 and approved["calls"] == []
+
+
+# The mint's progress log: applications/{id}/audit/mintLog, which the portal reads while the mint runs
+
+
+def mint_log(fake):
+    return fake["db"].store.get("applications/app1/audit/mintLog")
+
+
+def steps(fake):
+    return [line["step"] for line in mint_log(fake)["lines"]]
+
+
+def test_a_mint_logs_each_step_in_order_and_ends_done(approved):
+    do_mint()
+    assert steps(approved) == [
+        "started", "audit_hashed", "audit_sent", "audit_confirmed", "note_sent", "note_confirmed", "funded",
+    ]
+    log = mint_log(approved)
+    assert log["status"] == "done" and "error" not in log and log["startedAt"] is not None
+    by_step = {line["step"]: line for line in log["lines"]}
+    assert by_step["audit_sent"]["txHash"] == AUDIT_TX and by_step["note_sent"]["txHash"] == MINT_TX
+    assert AUDIT_HASH[:12] in by_step["audit_hashed"]["text"] and "12" in by_step["note_confirmed"]["text"]
+    assert "txHash" not in by_step["started"]
+    assert all(line["at"].endswith("Z") for line in log["lines"])
+
+
+def test_the_log_is_not_written_to_the_application_document(approved):
+    do_mint()
+    assert "mintLog" not in doc(approved) and "lines" not in doc(approved)
+
+
+def test_a_retry_that_finds_the_hash_and_note_on_the_chain_logs_them_as_already_there(approved, monkeypatch):
+    def anchor(application_id, registry, on_step):
+        approved["calls"].append("anchor")
+        on_step("audit_hashed", f"Audit record built and hashed: {AUDIT_HASH[:12]}")
+        on_step("audit_already_anchored", "The audit hash is already on the registry")
+        return Anchored(record={}, audit_hash=AUDIT_HASH, tx_hash=None, already_stored=True)
+
+    class Found(FakeNotes):
+        def mint(self, application_id, terms, on_step):
+            on_step("note_already_minted", "Loan note already on the chain: token 12", MINT_TX)
+            return Minted(token_id=12, tx_hash=MINT_TX, contract_address=CONTRACT, already_minted=True)
+
+    approved["notes"] = Found(approved["calls"])
+    monkeypatch.setattr(audit_store, "anchor", anchor)
+    assert do_mint().status_code == 201
+    assert steps(approved) == ["started", "audit_hashed", "audit_already_anchored", "note_already_minted", "funded"]
+    assert mint_log(approved)["status"] == "done"
+
+
+def test_a_failed_mint_ends_the_log_failed_with_the_error(approved):
+    approved["notes"].error = ChainError("the chain could not be reached")
+    assert do_mint().status_code == 502
+    log = mint_log(approved)
+    assert log["status"] == "failed" and log["error"] == "the chain could not be reached"
+    assert [line["step"] for line in log["lines"]] == ["started", "audit_hashed", "audit_sent", "audit_confirmed", "failed"]
+
+
+def test_a_409_after_the_attempt_starts_is_logged_as_failed(approved):
+    approved["anchor_error"] = AuditRecordError("the application has no complete AI run")
+    assert do_mint().status_code == 409
+    assert mint_log(approved)["status"] == "failed" and steps(approved) == ["started", "failed"]
+
+
+def test_a_retry_starts_a_fresh_log(approved):
+    approved["notes"].error = ChainError("the chain could not be reached")
+    do_mint()
+    approved["notes"].error = None
+    do_mint()
+    log = mint_log(approved)
+    assert log["status"] == "done" and "error" not in log and steps(approved)[0] == "started"
+    assert steps(approved).count("started") == 1 and "failed" not in steps(approved)
+
+
+def test_a_mint_of_an_application_that_is_not_approved_writes_no_log(approved):
+    doc(approved)["status"] = "Declined"
+    do_mint()
+    assert mint_log(approved) is None
+
+
+def test_a_log_that_cannot_be_written_does_not_stop_the_mint(approved, monkeypatch):
+    from tests.test_applications import FakeDoc
+
+    real_set, real_update = FakeDoc.set, FakeDoc.update
+
+    def refuse(write):
+        def guarded(self, *args, **kwargs):
+            if self.path.endswith("/mintLog"):
+                raise RuntimeError("Firestore is down")
+            return write(self, *args, **kwargs)
+        return guarded
+
+    monkeypatch.setattr(FakeDoc, "set", refuse(real_set))
+    monkeypatch.setattr(FakeDoc, "update", refuse(real_update))
+    r = do_mint()
+    assert r.status_code == 201 and doc(approved)["status"] == "Funded"
