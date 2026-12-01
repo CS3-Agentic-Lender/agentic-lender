@@ -5,6 +5,7 @@ import { CommitteeRerunError } from '../../services/committeeRunService';
 import { runDuration, type CommitteeCall, type CommitteeRun, type VotingAgent } from '../../services/committeeService';
 import { Skeleton } from '../Skeleton';
 import type { AffordabilityInputs } from './AffordabilityFigures';
+import { ActivityTrail } from './ActivityTrail';
 import { AgentMetadata, AgentVote, StoredList, voteDot } from './AgentVote';
 import { CommitteeStage } from './CommitteeStage';
 import { canDraw3d } from './council/canDraw3d';
@@ -279,11 +280,31 @@ function StepWaiting({ label, progress }: { label: string; progress: TabProgress
           {progress.startedAt ? (
             <p className="mt-3 text-sm text-muted">Started {progress.startedAt.toLocaleTimeString('en-IE')}</p>
           ) : null}
+          {progress.activity.length > 0 ? (
+            <div className="mt-4">
+              <ActivityTrail label={label} lines={progress.activity} pending />
+            </div>
+          ) : null}
         </>
       ) : (
         <p className="mt-2 text-muted">Queued. It starts when the steps before it finish.</p>
       )}
     </section>
+  );
+}
+
+// A step that has ended while the run still goes keeps its trail one click away, under its report.
+function FinishedTrail({ label, progress }: { label: string; progress: TabProgress | undefined }) {
+  if (!progress || (progress.state !== 'done' && progress.state !== 'failed') || progress.activity.length === 0) return null;
+  return (
+    <details className="mt-4 rounded-xl border border-line bg-surface px-5" open={progress.state === 'failed'}>
+      <summary className="min-h-11 cursor-pointer py-3 font-medium text-pine hover:underline">
+        Activity ({progress.activity.length} {progress.activity.length === 1 ? 'line' : 'lines'})
+      </summary>
+      <div className="pb-4">
+        <ActivityTrail label={label} lines={progress.activity} pending={false} />
+      </div>
+    </details>
   );
 }
 
@@ -632,6 +653,7 @@ function RunDetails({ run, readOnly, affordability, applicationId, focusStatus, 
               )}
             </section>
           )}
+          <FinishedTrail label={TABS.find((item) => item.key === tab)?.label ?? ''} progress={current} />
         </div>
       </div>
 
