@@ -27,6 +27,34 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(form.ratingText, "4 out of 5")
     }
 
+    /// al-core counts Unicode code points, so an emoji made of several counts as several.
+    func testTheCommentLimitCountsEmojiTheWayAlCoreDoes() {
+        // Each emoji with its code points, the most that fit in 500, and the count under the comment then.
+        let cases: [(emoji: String, most: Int, count: String)] = [
+            ("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", 71, "497 / 500"), // family, 7
+            ("\u{1F1EE}\u{1F1EA}", 250, "500 / 500"), // flag, 2
+            ("\u{1F44D}\u{1F3FD}", 250, "500 / 500"), // thumbs up with a skin tone, 2
+            ("e\u{301}", 250, "500 / 500"), // e and a combining accent, 2
+        ]
+        for (emoji, most, count) in cases {
+            var form = ReviewForm(rating: 5, comment: String(repeating: emoji, count: most))
+            XCTAssertTrue(form.canSubmit, emoji)
+            XCTAssertEqual(form.commentCount, count, emoji)
+
+            form.comment += emoji
+            XCTAssertEqual(form.commentError, "Keep the comment to 500 characters", emoji)
+            XCTAssertFalse(form.canSubmit, emoji)
+            XCTAssertNil(form.body(), "al-core would refuse it: \(emoji)")
+        }
+    }
+
+    func testSpacesAroundTheCommentAreNotCounted() {
+        let form = ReviewForm(rating: 5, comment: "\n " + String(repeating: "a", count: 500) + "  \n")
+
+        XCTAssertEqual(form.commentCount, "500 / 500", "what's sent is trimmed")
+        XCTAssertTrue(form.canSubmit)
+    }
+
     func testTheCommentIsOptionalButLimitedTo500Characters() {
         var form = ReviewForm(rating: 5, comment: "")
         XCTAssertTrue(form.canSubmit)
