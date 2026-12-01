@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { PortalHeader } from '../../components/PortalHeader';
 import { LoanFileSkeleton } from './LoanFileSkeleton';
@@ -16,13 +16,15 @@ import type { DecisionResult } from '../../services/decisionService';
 import { KeyFigures } from '../../components/lending/KeyFigures';
 import { StatusTimeline } from '../../components/lending/StatusTimeline';
 import { ValuationBreakdown, hasStoredValuation } from '../../components/lending/ValuationBreakdown';
-import { useLoanFile, type LoanFileState } from '../../context/LoanFileContext';
+import { LoanFileServiceContext, useLoanFile, type LoanFileState } from '../../context/LoanFileContext';
 import { useSettlementService } from '../../context/SettlementContext';
+import { ApiError } from '../../services/apiClient';
 import { mintFailureMessage } from '../../services/settlementService';
 import {
   loanFileRiskTier,
   type LoanFileApplication,
   type LoanFileReview,
+  type MintLog,
 } from '../../services/loanFileService';
 import { formatDate, formatEuro, formatPercent, loanTypeLabel } from '../../utils/formatters';
 import { INVALID_RISK_TIER, applicationLtvBand, formatLtv, NO_LTV, NO_LTV_FIGURE } from '../underwriter/pipelineGroups';
@@ -341,6 +343,48 @@ function LoanFile({ application, review, viewer }: LoanFileProps) {
   );
 }
 
+// The load balancer cuts a request off after 60 s while al-core keeps minting: the reply is a 504 or a dropped connection.
+function cutOffByGateway(error: unknown) {
+  return error instanceof ApiError && (error.kind === 'network' || error.status === 504);
+}
+
+function shortTxHash(hash: string) {
+  return hash.length > 14 ? `${hash.slice(0, 8)}…${hash.slice(-6)}` : hash;
+}
+
+// al-core's mint progress, newest last. The newest line of a running mint carries the pending dot.
+function MintProgress({ log }: { log: MintLog }) {
+  const running = log.status === 'running';
+  return (
+    <div aria-label="Mint progress" className="mt-4" role="log">
+      <ol className="space-y-2 border-l-2 border-line pl-4">
+        {log.lines.map((line, index) => {
+          const pending = running && index === log.lines.length - 1;
+          return (
+            <li className="flex min-w-0 gap-3" key={`${index}-${line.step}`}>
+              <time className="shrink-0 font-mono text-sm text-muted tabular-nums" dateTime={line.at.toISOString()}>
+                {line.at.toLocaleTimeString('en-IE')}
+              </time>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {line.text}
+                {line.txHash ? (
+                  <span className="ml-2 font-mono text-sm text-muted" title={line.txHash}>{shortTxHash(line.txHash)}</span>
+                ) : null}
+                {pending ? (
+                  <span className="ml-2 inline-flex items-center gap-1.5 align-middle text-sm text-pine">
+                    <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-brass" />
+                    <span className="sr-only">In progress</span>
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function ReadyLoanFile({ application, review, viewer }: {
   application: LoanFileApplication;
   review: LoanFileReview;
@@ -349,17 +393,38 @@ function ReadyLoanFile({ application, review, viewer }: {
   // Keep the receipt outside the panel: Firestore can remove the controls before HTTP returns.
   const [recorded, setRecorded] = useState<DecisionResult | null>(null);
   const settlement = useSettlementService();
-  const [mintState, setMintState] = useState<'idle' | 'pending' | 'confirmed' | 'failed'>('idle');
+  const loanFiles = useContext(LoanFileServiceContext);
+  // 'following': the request was cut off by the gateway while the log says the mint is still running.
+  const [mintState, setMintState] = useState<'idle' | 'pending' | 'following' | 'confirmed' | 'failed'>('idle');
   const [mintError, setMintError] = useState<string | null>(null);
+  const [storedLog, setStoredLog] = useState<MintLog | null>(null);
+  // The startedAt of a finished log that was on screen when Mint was clicked: that log is the last attempt's, not this one's.
+  const [staleStart, setStaleStart] = useState<number | null>(null);
   const submitting = useRef(false);
   const active = useRef(true);
-  const latest = useRef({ application, viewer });
-  latest.current = { application, viewer };
+  const mintLog = storedLog && (storedLog.startedAt?.getTime() ?? null) !== staleStart ? storedLog : null;
+  const latest = useRef({ application, viewer, mintLog });
+  latest.current = { application, viewer, mintLog };
+  const watchLog = viewer === 'underwriter' && !application.loanNote;
 
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; };
   }, []);
+
+  useEffect(() => (watchLog ? loanFiles.watchMintLog(application.id, setStoredLog) : undefined), [loanFiles, application.id, watchLog]);
+
+  // After a gateway cut-off only the log can say how the mint ended. The application listener brings the note in.
+  useEffect(() => {
+    if (mintState !== 'following' || !mintLog || mintLog.status === 'running') return;
+    if (mintLog.status === 'done') {
+      setMintState('confirmed');
+      return;
+    }
+    submitting.current = false;
+    setMintError(mintLog.error ?? 'Could not mint the loan note. Please try again.');
+    setMintState('failed');
+  }, [mintState, mintLog]);
 
   async function mint(approval?: DecisionResult) {
     const current = latest.current;
@@ -375,15 +440,23 @@ function ReadyLoanFile({ application, review, viewer }: {
     submitting.current = true;
     setMintState('pending');
     setMintError(null);
+    if (current.mintLog && current.mintLog.status !== 'running') setStaleStart(current.mintLog.startedAt?.getTime() ?? null);
     try {
       await settlement.mint(current.application.id);
       if (active.current) setMintState('confirmed');
     } catch (error) {
-      submitting.current = false;
-      if (active.current) {
-        setMintError(mintFailureMessage(error));
-        setMintState('failed');
+      if (!active.current) {
+        submitting.current = false;
+        return;
       }
+      const log = latest.current.mintLog;
+      if (cutOffByGateway(error) && log?.status === 'running') {
+        setMintState('following');
+        return;
+      }
+      submitting.current = false;
+      setMintError(log?.status === 'failed' && log.error ? log.error : mintFailureMessage(error));
+      setMintState('failed');
     }
   }
 
@@ -398,6 +471,10 @@ function ReadyLoanFile({ application, review, viewer }: {
   const canMint = application.status === 'Underwriter Approved' ||
     (application.status === 'AI Deliberated' && recorded?.status === 'Underwriter Approved' &&
       recorded.decision.outcome === 'approved');
+
+  const logRunning = mintLog?.status === 'running';
+  // A finished log only shows for the attempt on screen; a running one shows after a refresh too.
+  const showLog = mintLog !== null && mintLog.lines.length > 0 && (logRunning || mintState !== 'idle');
 
   return (
     <>
@@ -415,10 +492,14 @@ function ReadyLoanFile({ application, review, viewer }: {
           policyGate={review.state === 'available' ? review.policyGate : null}
         />
       ) : null}
-      {viewer === 'underwriter' && !application.loanNote && (canMint || mintState === 'confirmed') ? (
+      {viewer === 'underwriter' && !application.loanNote &&
+        (canMint || mintState === 'confirmed' || mintState === 'following' || logRunning) ? (
         <section aria-label="Mint loan note" className={`mt-5 ${sectionClass}`}>
           <h2 className="card-title">Mint loan note</h2>
-          {mintState === 'pending' ? (
+          {showLog ? <MintProgress log={mintLog} /> : null}
+          {mintState === 'following' ? (
+            <p aria-live="polite" className="mt-4 text-muted" role="status">Still minting, following the log</p>
+          ) : mintState === 'pending' && !showLog ? (
             <p aria-live="polite" className="mt-4 flex items-center gap-3 text-muted" role="status">
               <span
                 aria-hidden="true"
@@ -437,7 +518,7 @@ function ReadyLoanFile({ application, review, viewer }: {
           {canMint && mintState !== 'confirmed' ? (
             <button
               className="btn btn-primary mt-4"
-              disabled={mintState === 'pending'}
+              disabled={mintState === 'pending' || mintState === 'following' || logRunning}
               onClick={() => void mint(recorded ?? undefined)}
               type="button"
             >
