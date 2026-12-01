@@ -7,6 +7,7 @@ import {
   type RiskTierState,
 } from '../services/pipelineService';
 import { useAuth } from './AuthContext';
+import { CLIENTS_LOAD_TIMEOUT_MS } from './BrokerClientsContext';
 
 export type PipelineState =
   | { status: 'loading' }
@@ -41,10 +42,29 @@ export function PipelineProvider({ children }: PipelineProviderProps) {
       return;
     }
 
-    return service.subscribeToPipeline(
-      (snapshot) => setState({ status: 'ready', ...snapshot }),
-      (error) => setState({ status: error === 'permission-denied' ? 'denied' : 'error' }),
+    // With Firestore unreachable neither an answer nor an error arrives; a late answer still replaces the error.
+    let answered = false;
+    const timeout = setTimeout(() => {
+      if (!answered) {
+        setState({ status: 'error' });
+      }
+    }, CLIENTS_LOAD_TIMEOUT_MS);
+
+    const unsubscribe = service.subscribeToPipeline(
+      (snapshot) => {
+        answered = true;
+        setState({ status: 'ready', ...snapshot });
+      },
+      (error) => {
+        answered = true;
+        setState({ status: error === 'permission-denied' ? 'denied' : 'error' });
+      },
     );
+
+    return () => {
+      clearTimeout(timeout);
+      unsubscribe();
+    };
   }, [service, underwriterUid]);
 
   return <PipelineContext.Provider value={state}>{children}</PipelineContext.Provider>;
