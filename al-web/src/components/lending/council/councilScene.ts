@@ -397,9 +397,13 @@ export function createCouncilScene(
   let width = 1;
   let height = 1;
   let visible = true;
+  // Label widths change only with the stage size (compact mode) and the web font, so they are measured here, not per frame.
+  const labelWidths = new Map<SceneAgent | 'centre', number>();
   const resize = () => {
     width = Math.max(1, host.clientWidth);
     height = Math.max(1, host.clientHeight);
+    host.dataset.compact = width < 600 ? 'true' : 'false';
+    for (const [labelKey, el] of labels) labelWidths.set(labelKey, el.offsetWidth);
     renderer.setSize(width, height, false);
     composer.setSize(width, height);
     bloom.resolution.set(width, height);
@@ -480,7 +484,10 @@ export function createCouncilScene(
       }
       tmp.project(camera);
       el.style.opacity = tmp.z < 1 ? '1' : '0';
-      el.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * width}px, ${(-tmp.y * 0.5 + 0.5) * height}px) translate(-50%, ${labelKey === 'centre' ? '0' : '-100%'})`;
+      // Keep the whole pill inside the stage; a pill wider than the stage is centred.
+      const half = (labelWidths.get(labelKey) ?? 0) / 2 + 4;
+      const x = half * 2 > width ? width / 2 : Math.min(Math.max((tmp.x * 0.5 + 0.5) * width, half), width - half);
+      el.style.transform = `translate(${x}px, ${(-tmp.y * 0.5 + 0.5) * height}px) translate(-50%, ${labelKey === 'centre' ? '0' : '-100%'})`;
       el.dataset.selected = selected === labelKey ? 'true' : 'false';
     }
     composer.render(dt);
@@ -493,6 +500,7 @@ export function createCouncilScene(
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
   resize();
+  void document.fonts?.ready.then(() => { if (!disposed) resize(); });
   prepareScene({ renderer, scene, camera, composer, bloom }, () => !disposed)
     .then((prepared) => {
       if (!prepared) return;
@@ -508,6 +516,7 @@ export function createCouncilScene(
     dispose() {
       disposed = true;
       delete host.dataset.ready;
+      delete host.dataset.compact;
       cancelAnimationFrame(frameId);
       running = false;
       visible = false;
