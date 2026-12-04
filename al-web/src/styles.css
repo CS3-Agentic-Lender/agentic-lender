@@ -299,6 +299,21 @@
     color: var(--color-pine-pressed);
   }
 
+  /* A phone-width stage: smaller pills, and a seat's vote shows only as its dot colour. The committee tabs under
+     the stage carry each vote in text. */
+  .council-stage:not(.shock-stage) [data-compact='true'] .council-pill {
+    gap: 6px;
+    padding: 3px 7px 3px 8px;
+  }
+
+  .council-stage:not(.shock-stage) [data-compact='true'] .council-name {
+    font-size: 13px;
+  }
+
+  .council-stage:not(.shock-stage) [data-compact='true'] .council-value:not(.council-value-final) {
+    display: none;
+  }
+
   .council-tip {
     position: absolute;
     top: 0;
