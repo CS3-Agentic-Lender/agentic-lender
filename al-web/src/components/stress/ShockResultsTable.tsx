@@ -26,7 +26,7 @@ function BandChip({ band }: { band: AffordabilityBand }) {
 
 function FromTo({ from, to }: { from: ReactNode; to: ReactNode }) {
   return (
-    <span className="font-mono whitespace-nowrap max-[760px]:whitespace-normal">
+    <span className="font-mono">
       {from}
       <span
         aria-hidden="true"
@@ -34,6 +34,7 @@ function FromTo({ from, to }: { from: ReactNode; to: ReactNode }) {
       >
         →
       </span>
+      <wbr />
       <span className="sr-only"> to </span>
       {to}
     </span>
@@ -117,7 +118,7 @@ export function ShockResultsTable({ applications, pointsText, linkTo }: ShockRes
                 scope="row"
               >
                 <Link
-                  className="inline-flex min-h-11 items-center font-mono font-semibold text-pine underline underline-offset-4 hover:no-underline"
+                  className="inline-flex min-h-11 items-center font-mono font-semibold wrap-anywhere text-pine underline underline-offset-4 hover:no-underline"
                   to={linkTo(application.applicationId)}
                 >
                   {application.applicationId}
