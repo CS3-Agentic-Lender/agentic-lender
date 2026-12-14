@@ -75,18 +75,20 @@ export function CommitteeStage({ run, selected, onPick }: CommitteeStageProps) {
     >
       <div className="absolute inset-0" ref={hostRef} />
       <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(110%_85%_at_50%_38%,color-mix(in_srgb,var(--color-vote-approve)_14%,transparent)_0%,transparent_45%,rgb(0_0_0/0.45)_100%)]" />
-      <div className="pointer-events-none absolute bottom-4 left-5 z-[2]">
-        <p className="font-mono text-xs font-medium tracking-[0.14em] text-tint/70 uppercase">
-          AI committee · {run.status === 'running' ? 'running' : run.status === 'failed' ? 'run failed' : 'run complete'}
+      <div className="pointer-events-none absolute right-4 bottom-4 left-5 z-[2] flex items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs font-medium tracking-[0.14em] text-tint/70 uppercase">
+            AI committee · {run.status === 'running' ? 'running' : run.status === 'failed' ? 'run failed' : 'run complete'}
+          </p>
+          <p className="mt-0.5 text-3xl font-semibold tracking-tight text-brass-light [text-shadow:0_0_24px_color-mix(in_srgb,var(--color-brass)_40%,transparent)]">
+            {effective ?? 'Not stored yet'}
+          </p>
+          {facts.length > 0 ? <p className="mt-1 text-[15px] text-tint/80">{facts.join(' · ')}</p> : null}
+        </div>
+        <p className="rounded-lg bg-night/70 px-3 py-1 text-[15px] text-tint/80 max-sm:hidden">
+          Drag to turn it · click an agent to see what it said
         </p>
-        <p className="mt-0.5 text-3xl font-semibold tracking-tight text-brass-light [text-shadow:0_0_24px_color-mix(in_srgb,var(--color-brass)_40%,transparent)]">
-          {effective ?? 'Not stored yet'}
-        </p>
-        {facts.length > 0 ? <p className="mt-1 text-[15px] text-tint/80">{facts.join(' · ')}</p> : null}
       </div>
-      <p className="pointer-events-none absolute right-4 bottom-4 z-[2] rounded-lg bg-night/70 px-3 py-1 text-[15px] text-tint/80 max-sm:hidden">
-        Drag to turn it · click an agent to see what it said
-      </p>
     </div>
   );
 }

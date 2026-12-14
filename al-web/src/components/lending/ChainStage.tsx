@@ -48,19 +48,21 @@ export function ChainStage({ tokenId, auditHashShort, mintTxShort, auditTxShort,
     <div aria-hidden="true" className="council-stage relative h-80 overflow-hidden rounded-xl bg-night sm:h-96">
       <div className="absolute inset-0" ref={hostRef} />
       <div className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(110%_85%_at_50%_40%,color-mix(in_srgb,var(--color-brass)_10%,transparent)_0%,transparent_45%,rgb(0_0_0/0.45)_100%)]" />
-      <div className="pointer-events-none absolute bottom-4 left-5 z-[2]">
-        <p className="font-mono text-xs font-medium tracking-[0.14em] text-tint/70 uppercase">On the blockchain &middot; {networkLabel}</p>
-        <p className="mt-0.5 text-2xl font-semibold tracking-tight text-brass-light">Loan note #{tokenId}</p>
-        <p className="mt-1 text-[15px] text-tint/80">Illustration: the two bright blocks are this loan&rsquo;s records</p>
+      <div className="pointer-events-none absolute right-4 bottom-4 left-5 z-[2] flex items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs font-medium tracking-[0.14em] text-tint/70 uppercase">On the blockchain &middot; {networkLabel}</p>
+          <p className="mt-0.5 text-2xl font-semibold tracking-tight text-brass-light">Loan note #{tokenId}</p>
+          <p className="mt-1 text-[15px] text-tint/80">Illustration: the two bright blocks are this loan&rsquo;s records</p>
+        </div>
+        <p className="rounded-lg bg-night/70 px-3 py-1 text-[15px] text-tint/80 max-sm:hidden">
+          Drag to turn it
+        </p>
       </div>
       {closedLabel ? (
         <p className="pointer-events-none absolute top-4 left-5 z-[2] rounded-lg border border-brass-light/60 bg-night/70 px-3 py-1 text-[15px] font-semibold text-brass-light">
           {closedLabel}
         </p>
       ) : null}
-      <p className="pointer-events-none absolute right-4 bottom-4 z-[2] rounded-lg bg-night/70 px-3 py-1 text-[15px] text-tint/80 max-sm:hidden">
-        Drag to turn it
-      </p>
     </div>
   );
 }
